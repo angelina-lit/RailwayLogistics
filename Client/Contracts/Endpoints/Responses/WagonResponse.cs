@@ -11,15 +11,16 @@ public sealed record WagonResponse(
     string ArrivalTimeLocal,
     string DepartureTimeLocal,
     string TimeZone,
-    string StationName)
+    string StationName,
+    string EventType)
 {
     public static WagonResponse FromDomain(Wagon wagon, string timeZoneDisplayName)
     {
         var arrivalLocal = string.IsNullOrWhiteSpace(wagon.ArrivalTimeLocal)
-            ? wagon.ArrivalTimeUtc.ToString("u", CultureInfo.InvariantCulture)
+            ? (wagon.ArrivalTimeUtc != DateTime.MinValue ? wagon.ArrivalTimeUtc.ToString("u", CultureInfo.InvariantCulture) : "")
             : wagon.ArrivalTimeLocal;
         var departureLocal = string.IsNullOrWhiteSpace(wagon.DepartureTimeLocal)
-            ? wagon.DepartureTimeUtc.ToString("u", CultureInfo.InvariantCulture)
+            ? (wagon.DepartureTimeUtc != DateTime.MinValue ? wagon.DepartureTimeUtc.ToString("u", CultureInfo.InvariantCulture) : "")
             : wagon.DepartureTimeLocal;
 
         return new WagonResponse(
@@ -29,6 +30,7 @@ public sealed record WagonResponse(
             arrivalLocal,
             departureLocal,
             timeZoneDisplayName,
-            wagon.StationName);
+            wagon.StationName,
+            wagon.EventType);
     }
 }

@@ -26,7 +26,7 @@ internal sealed class GetStationsEndpoint : IEndpoint
 
         try
         {
-            var stations = await gateway.GetDepartureStationsAsync(cancellationToken);
+            var stations = await gateway.GetStationsAsync(cancellationToken);
             return Results.Ok(stations);
         }
         catch (RpcException ex)

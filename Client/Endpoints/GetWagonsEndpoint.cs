@@ -25,6 +25,7 @@ internal sealed class GetWagonsEndpoint : IEndpoint
         string? end,
         string? tz,
         int? stationId,
+        int? direction,
         IGetWagonsQuery query,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
@@ -47,7 +48,8 @@ internal sealed class GetWagonsEndpoint : IEndpoint
                 startUtc,
                 endUtc,
                 timeZoneContext.PostgresId,
-                stationId);
+                stationId,
+                direction ?? 0);
 
             var wagons = await query.ExecuteAsync(request, cancellationToken);
             var response = wagons
@@ -85,12 +87,6 @@ internal sealed class GetWagonsEndpoint : IEndpoint
         if (endUtc <= startUtc)
         {
             error = "Parameter 'start' must be earlier than 'end'.";
-            return false;
-        }
-
-        if (endUtc - startUtc > TimeSpan.FromDays(31))
-        {
-            error = "Requested period cannot exceed 31 days.";
             return false;
         }
 

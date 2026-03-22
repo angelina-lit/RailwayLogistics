@@ -6,4 +6,5 @@ public sealed record GetWagonsQueryRequest(
     DateTime StartUtc,
     DateTime EndUtc,
     string TimeZoneId,
-    int? StationId = null);
+    int? StationId = null,
+    int Direction = 0);

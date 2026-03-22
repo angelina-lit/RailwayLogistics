@@ -9,16 +9,16 @@ using Server.Models;
 
 namespace Server.Application;
 
-public sealed class GetDepartedWagonsUseCase : IGetDepartedWagonsUseCase
+public sealed class GetWagonsUseCase : IGetWagonsUseCase
 {
-    private readonly ILogger<GetDepartedWagonsUseCase> _logger;
+    private readonly ILogger<GetWagonsUseCase> _logger;
     private readonly IPeriodService _periodService;
     private readonly IWagonRepository _repository;
 
-    public GetDepartedWagonsUseCase(
+    public GetWagonsUseCase(
         IWagonRepository repository,
         IPeriodService periodService,
-        ILogger<GetDepartedWagonsUseCase> logger)
+        ILogger<GetWagonsUseCase> logger)
     {
         _repository = repository;
         _periodService = periodService;
@@ -30,6 +30,7 @@ public sealed class GetDepartedWagonsUseCase : IGetDepartedWagonsUseCase
         DateTime endUtc,
         string? timeZoneId,
         int? stationId,
+        int direction,
         CancellationToken cancellationToken)
     {
         var periodResult = _periodService.Normalize(startUtc, endUtc, timeZoneId);
@@ -41,17 +42,19 @@ public sealed class GetDepartedWagonsUseCase : IGetDepartedWagonsUseCase
         var period = periodResult.Value;
 
         _logger.LogInformation(
-            "Fetching departed wagons between {Start} and {End} (UTC) using time zone {TimeZone}, stationId={StationId}",
-            period.StartUtc,
-            period.EndUtc,
-            period.TimeZoneId,
-            stationId);
-
-        var wagons = await _repository.GetDepartedAsync(
+            "Fetching wagons between {Start} and {End} (UTC) using time zone {TimeZone}, stationId={StationId}, direction={Direction}",
             period.StartUtc,
             period.EndUtc,
             period.TimeZoneId,
             stationId,
+            direction);
+
+        var wagons = await _repository.GetWagonsAsync(
+            period.StartUtc,
+            period.EndUtc,
+            period.TimeZoneId,
+            stationId,
+            direction,
             cancellationToken);
 
         _logger.LogInformation("Retrieved {Count} wagons for the requested period", wagons.Count);

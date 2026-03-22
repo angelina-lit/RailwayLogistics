@@ -1,6 +1,6 @@
 @model Station.Web.Models.WagonListViewModel
 @{
-    ViewData["Title"] = "Wagon Departures";
+    ViewData["Title"] = "Wagon Tracker";
 }
 
 @if (Model.HasError)
@@ -49,7 +49,15 @@
                         }
                     </select>
                 </div>
-                <div class="col-lg-2 col-md-12">
+                <div class="col-lg-1 col-md-6">
+                    <label for="Direction" class="form-label">Direction</label>
+                    <select name="Direction" id="Direction" class="form-select">
+                        <option value="0" selected="@(Model.SearchCriteria.Direction == 0)">All</option>
+                        <option value="1" selected="@(Model.SearchCriteria.Direction == 1)">Departed</option>
+                        <option value="2" selected="@(Model.SearchCriteria.Direction == 2)">Arrived</option>
+                    </select>
+                </div>
+                <div class="col-lg-1 col-md-12">
                     <button type="submit" class="btn btn-accent w-100">
                         <i class="bi bi-search me-1"></i>Search
                     </button>
@@ -76,6 +84,7 @@
                     <tr>
                         <th>EPC</th>
                         <th>Station</th>
+                        <th>Event</th>
                         <th>Departure (UTC)</th>
                         <th>Departure (@Model.SearchCriteria.TimeZone)</th>
                         <th>Arrival (UTC)</th>
@@ -88,10 +97,20 @@
                         <tr>
                             <td><span class="badge-epc">@wagon.Epc</span></td>
                             <td><span class="badge-station">@wagon.StationName</span></td>
-                            <td>@wagon.DepartureTimeUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                            <td>@wagon.DepartureTimeLocal.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                            <td>@(wagon.ArrivalTimeUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</td>
-                            <td>@(wagon.ArrivalTimeLocal?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</td>
+                            <td>
+                                @if (wagon.EventType == "Departed")
+                                {
+                                    <span class="badge-departed"><i class="bi bi-box-arrow-right me-1"></i>Departed</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Arrived</span>
+                                }
+                            </td>
+                            <td>@(wagon.DepartureTimeUtc != DateTime.MinValue ? wagon.DepartureTimeUtc.ToString("yyyy-MM-dd HH:mm:ss") : "—")</td>
+                            <td>@(wagon.DepartureTimeLocal != DateTime.MinValue ? wagon.DepartureTimeLocal.ToString("yyyy-MM-dd HH:mm:ss") : "—")</td>
+                            <td>@(wagon.ArrivalTimeUtc.HasValue && wagon.ArrivalTimeUtc != DateTime.MinValue ? wagon.ArrivalTimeUtc.Value.ToString("yyyy-MM-dd HH:mm:ss") : "—")</td>
+                            <td>@(wagon.ArrivalTimeLocal.HasValue && wagon.ArrivalTimeLocal != DateTime.MinValue ? wagon.ArrivalTimeLocal.Value.ToString("yyyy-MM-dd HH:mm:ss") : "—")</td>
                         </tr>
                     }
                 </tbody>
@@ -114,7 +133,7 @@ else if (!Model.HasSearched && !Model.HasError)
     <div class="glass-card">
         <div class="empty-state">
             <i class="bi bi-train-front"></i>
-            <p>Select search filters and click <strong>Search</strong> to find departed wagons.</p>
+            <p>Select search filters and click <strong>Search</strong> to find wagons.</p>
         </div>
     </div>
 }

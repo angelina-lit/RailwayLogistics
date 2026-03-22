@@ -24,8 +24,8 @@ public class WagonsController : Controller
         {
             SearchCriteria = new WagonSearchViewModel
             {
-                StartDate = DateTime.UtcNow.AddDays(-7),
-                EndDate = DateTime.UtcNow,
+                StartDate = new DateTime(2024, 3, 1),
+                EndDate = new DateTime(2024, 3, 2),
                 TimeZone = "UTC",
                 AvailableStations = stations
             }
@@ -37,8 +37,8 @@ public class WagonsController : Controller
     [HttpPost]
     public async Task<IActionResult> Search(WagonSearchViewModel searchModel, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Search called with StartDate={Start}, EndDate={End}, TimeZone={Tz}, StationId={StationId}", 
-            searchModel.StartDate, searchModel.EndDate, searchModel.TimeZone, searchModel.StationId);
+        _logger.LogInformation("Search called with StartDate={Start}, EndDate={End}, TimeZone={Tz}, StationId={StationId}, Direction={Direction}", 
+            searchModel.StartDate, searchModel.EndDate, searchModel.TimeZone, searchModel.StationId, searchModel.Direction);
 
         searchModel.AvailableStations = await LoadStationsAsync(cancellationToken);
 
@@ -74,6 +74,7 @@ public class WagonsController : Controller
             searchModel.EndDate!.Value,
             searchModel.TimeZone,
             searchModel.StationId,
+            searchModel.Direction,
             cancellationToken
         );
 
@@ -97,7 +98,8 @@ public class WagonsController : Controller
             ArrivalTimeUtc = w.ArrivalTimeUtc,
             ArrivalTimeLocal = w.ArrivalTimeLocal,
             TimeZone = searchModel.TimeZone,
-            StationName = w.StationName
+            StationName = w.StationName,
+            EventType = w.EventType
         }).ToList();
 
         var viewModel = new WagonListViewModel

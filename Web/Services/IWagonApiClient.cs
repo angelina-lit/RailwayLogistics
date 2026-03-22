@@ -2,7 +2,7 @@ namespace Station.Web.Services;
 
 public interface IWagonApiClient
 {
-    Task<WagonApiResponse> GetWagonsAsync(DateTime start, DateTime end, string timeZone, int? stationId, CancellationToken cancellationToken = default);
+    Task<WagonApiResponse> GetWagonsAsync(DateTime start, DateTime end, string timeZone, int? stationId, int direction, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<StationOptionDto>> GetStationsAsync(CancellationToken cancellationToken = default);
 }
 
@@ -18,7 +18,8 @@ public record WagonDto(
     DateTime DepartureTimeLocal,
     DateTime? ArrivalTimeUtc,
     DateTime? ArrivalTimeLocal,
-    string StationName
+    string StationName,
+    string EventType
 );
 
 public record StationOptionDto(int Id, string Name);

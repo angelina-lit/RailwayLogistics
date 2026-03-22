@@ -7,12 +7,13 @@ namespace Server.Infrastructure;
 
 public interface IWagonRepository
 {
-    Task<IReadOnlyList<WagonDto>> GetDepartedAsync(
+    Task<IReadOnlyList<WagonDto>> GetWagonsAsync(
         DateTime startUtc,
         DateTime endUtc,
         string timeZoneId,
         int? stationId,
+        int direction,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<StationDto>> GetDepartureStationsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<StationDto>> GetStationsAsync(CancellationToken cancellationToken);
 }

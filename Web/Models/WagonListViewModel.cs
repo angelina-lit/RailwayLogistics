@@ -18,4 +18,5 @@ public class WagonViewModel
     public DateTime? ArrivalTimeLocal { get; set; }
     public string TimeZone { get; set; } = "UTC";
     public string StationName { get; set; } = string.Empty;
+    public string EventType { get; set; } = string.Empty;
 }

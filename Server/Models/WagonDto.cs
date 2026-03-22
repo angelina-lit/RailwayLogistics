@@ -6,4 +6,5 @@ public sealed record WagonDto(
     DateTime DepartureTimeUtc,
     DateTime ArrivalTimeLocal,
     DateTime DepartureTimeLocal,
-    string StationName);
+    string StationName,
+    string EventType);

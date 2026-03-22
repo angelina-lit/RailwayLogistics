@@ -4,11 +4,13 @@ option csharp_namespace = "Station";
 
 import "google/protobuf/timestamp.proto";
 
+// 0 = All, 1 = Departed, 2 = Arrived
 message PeriodRequest {
   google.protobuf.Timestamp start = 1; // UTC
   google.protobuf.Timestamp end   = 2; // UTC
   string time_zone = 3;
   optional int32 station_id = 4;
+  int32 direction = 5;
 }
 
 message Wagon {
@@ -18,6 +20,7 @@ message Wagon {
   string arrival_time_local = 4;
   string departure_time_local = 5;
   string station_name = 6;
+  string event_type = 7;
 }
 
 message Empty {}
@@ -36,6 +39,6 @@ message WagonList {
 }
 
 service WagonService {
-  rpc GetDepartedWagons(PeriodRequest) returns (WagonList);
-  rpc GetDepartureStations(Empty) returns (StationList);
+  rpc GetWagons(PeriodRequest) returns (WagonList);
+  rpc GetStations(Empty) returns (StationList);
 }

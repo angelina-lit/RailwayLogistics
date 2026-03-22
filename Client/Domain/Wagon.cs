@@ -9,4 +9,5 @@ public sealed record Wagon(
     string ArrivalTimeLocal,
     string DepartureTimeLocal,
     string TimeZoneId,
-    string StationName);
+    string StationName,
+    string EventType);

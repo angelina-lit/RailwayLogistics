@@ -5,8 +5,6 @@ namespace Server.Application.Services;
 
 public sealed class PeriodService : IPeriodService
 {
-    private static readonly TimeSpan MaxAllowedRange = TimeSpan.FromDays(31);
-
     public Result<PeriodContext> Normalize(DateTime start, DateTime end, string? timeZoneId)
     {
         var normalizedStart = EnsureUtc(start);
@@ -15,12 +13,6 @@ public sealed class PeriodService : IPeriodService
         if (normalizedEnd <= normalizedStart)
         {
             return Result<PeriodContext>.Failure(ApplicationError.Validation("The start of the period must be earlier than the end."));
-        }
-
-        var range = normalizedEnd - normalizedStart;
-        if (range > MaxAllowedRange)
-        {
-            return Result<PeriodContext>.Failure(ApplicationError.Validation("The requested period cannot exceed 31 days."));
         }
 
         var effectiveTimeZone = string.IsNullOrWhiteSpace(timeZoneId) ? "UTC" : timeZoneId!;

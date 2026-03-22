@@ -6,12 +6,13 @@ using Server.Models;
 
 namespace Server.Application;
 
-public interface IGetDepartedWagonsUseCase
+public interface IGetWagonsUseCase
 {
     Task<Result<IReadOnlyList<WagonDto>>> ExecuteAsync(
         DateTime startUtc,
         DateTime endUtc,
         string? timeZoneId,
         int? stationId,
+        int direction,
         CancellationToken cancellationToken);
 }

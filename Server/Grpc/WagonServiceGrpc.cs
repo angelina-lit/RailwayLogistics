@@ -14,18 +14,18 @@ namespace Server.Grpc;
 
 public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
 {
-    private readonly IGetDepartedWagonsUseCase _useCase;
+    private readonly IGetWagonsUseCase _useCase;
     private readonly IWagonRepository _repository;
     private readonly ILogger<WagonServiceGrpc> _logger;
 
-    public WagonServiceGrpc(IGetDepartedWagonsUseCase useCase, IWagonRepository repository, ILogger<WagonServiceGrpc> logger)
+    public WagonServiceGrpc(IGetWagonsUseCase useCase, IWagonRepository repository, ILogger<WagonServiceGrpc> logger)
     {
         _useCase = useCase;
         _repository = repository;
         _logger = logger;
     }
 
-    public override async Task<WagonList> GetDepartedWagons(PeriodRequest request, ServerCallContext context)
+    public override async Task<WagonList> GetWagons(PeriodRequest request, ServerCallContext context)
     {
         var startUtc = DateTime.SpecifyKind(request.Start.ToDateTime(), DateTimeKind.Utc);
         var endUtc = DateTime.SpecifyKind(request.End.ToDateTime(), DateTimeKind.Utc);
@@ -33,7 +33,7 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
 
         try
         {
-            var result = await _useCase.ExecuteAsync(startUtc, endUtc, request.TimeZone, stationId, context.CancellationToken);
+            var result = await _useCase.ExecuteAsync(startUtc, endUtc, request.TimeZone, stationId, request.Direction, context.CancellationToken);
             if (result.IsFailure)
             {
                 var error = result.Error!;
@@ -61,11 +61,16 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
             response.Items.AddRange(wagons.Select(w => new Wagon
             {
                 InventoryNumber = w.InventoryNumber,
-                ArrivalTimeUtc = Timestamp.FromDateTime(w.ArrivalTimeUtc),
-                DepartureTimeUtc = Timestamp.FromDateTime(w.DepartureTimeUtc),
-                ArrivalTimeLocal = FormatLocal(w.ArrivalTimeLocal),
-                DepartureTimeLocal = FormatLocal(w.DepartureTimeLocal),
-                StationName = w.StationName
+                ArrivalTimeUtc = w.ArrivalTimeUtc != DateTime.MinValue
+                    ? Timestamp.FromDateTime(w.ArrivalTimeUtc)
+                    : Timestamp.FromDateTime(DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc)),
+                DepartureTimeUtc = w.DepartureTimeUtc != DateTime.MinValue
+                    ? Timestamp.FromDateTime(w.DepartureTimeUtc)
+                    : Timestamp.FromDateTime(DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc)),
+                ArrivalTimeLocal = w.ArrivalTimeLocal != DateTime.MinValue ? FormatLocal(w.ArrivalTimeLocal) : "",
+                DepartureTimeLocal = w.DepartureTimeLocal != DateTime.MinValue ? FormatLocal(w.DepartureTimeLocal) : "",
+                StationName = w.StationName,
+                EventType = w.EventType
             }));
 
             return response;
@@ -76,14 +81,14 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error while handling GetDepartedWagons request");
+            _logger.LogError(ex, "Unexpected error while handling GetWagons request");
             throw new RpcException(new Status(StatusCode.Internal, "An unexpected error occurred."));
         }
     }
 
-    public override async Task<StationList> GetDepartureStations(Station.Empty request, ServerCallContext context)
+    public override async Task<StationList> GetStations(Station.Empty request, ServerCallContext context)
     {
-        var stations = await _repository.GetDepartureStationsAsync(context.CancellationToken);
+        var stations = await _repository.GetStationsAsync(context.CancellationToken);
         var response = new StationList();
         response.Items.AddRange(stations.Select(s => new StationItem
         {

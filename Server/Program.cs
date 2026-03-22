@@ -9,7 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddEnvironmentVariables();
 
-builder.Services.AddGrpc();
+builder.Services.AddGrpc(options =>
+{
+    options.MaxReceiveMessageSize = 64 * 1024 * 1024; // 64 MB
+    options.MaxSendMessageSize = 64 * 1024 * 1024;
+});
 
 builder.Services.AddSingleton(sp =>
 {
@@ -23,7 +27,7 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddScoped<IWagonRepository, WagonRepository>();
 builder.Services.AddSingleton<IPeriodService, PeriodService>();
-builder.Services.AddScoped<IGetDepartedWagonsUseCase, GetDepartedWagonsUseCase>();
+builder.Services.AddScoped<IGetWagonsUseCase, GetWagonsUseCase>();
 
 var app = builder.Build();
 

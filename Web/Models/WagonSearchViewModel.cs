@@ -19,6 +19,9 @@ public class WagonSearchViewModel
     [Display(Name = "Departure Station")]
     public int? StationId { get; set; }
 
+    [Display(Name = "Direction")]
+    public int Direction { get; set; } = 0;
+
     public List<TimeZoneOption> AvailableTimeZones { get; set; } = new()
     {
         new TimeZoneOption("UTC", "UTC"),

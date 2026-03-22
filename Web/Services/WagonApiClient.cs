@@ -23,6 +23,7 @@ public class WagonApiClient : IWagonApiClient
         DateTime end, 
         string timeZone, 
         int? stationId,
+        int direction,
         CancellationToken cancellationToken = default)
     {
         try
@@ -32,6 +33,7 @@ public class WagonApiClient : IWagonApiClient
             var url = $"/api/wagons?start={startStr}&end={endStr}&tz={timeZone}";
             if (stationId.HasValue)
                 url += $"&stationId={stationId.Value}";
+            url += $"&direction={direction}";
 
             _logger.LogInformation("Calling API: {Url}", url);
 
@@ -66,7 +68,8 @@ public class WagonApiClient : IWagonApiClient
                 DateTime.TryParse(w.DepartureTimeLocal, out var depLocal) ? depLocal : w.DepartureTimeUtc,
                 w.ArrivalTimeUtc,
                 DateTime.TryParse(w.ArrivalTimeLocal, out var arrLocal) ? arrLocal : w.ArrivalTimeUtc,
-                w.StationName ?? string.Empty
+                w.StationName ?? string.Empty,
+                w.EventType ?? string.Empty
             )).ToList();
 
             _logger.LogInformation("Successfully retrieved {Count} wagons", wagons.Count);
@@ -129,6 +132,7 @@ public class WagonApiClient : IWagonApiClient
         string ArrivalTimeLocal,
         string DepartureTimeLocal,
         string TimeZone,
-        string? StationName
+        string? StationName,
+        string? EventType
     );
 }

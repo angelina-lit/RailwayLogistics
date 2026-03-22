@@ -29,27 +29,30 @@ internal sealed class GrpcWagonGateway : IWagonGateway
         DateTime endUtc,
         string timeZoneId,
         int? stationId,
+        int direction,
         CancellationToken cancellationToken)
     {
         var request = new PeriodRequest
         {
             Start = Timestamp.FromDateTime(DateTime.SpecifyKind(startUtc, DateTimeKind.Utc)),
             End = Timestamp.FromDateTime(DateTime.SpecifyKind(endUtc, DateTimeKind.Utc)),
-            TimeZone = timeZoneId
+            TimeZone = timeZoneId,
+            Direction = direction
         };
 
         if (stationId.HasValue)
             request.StationId = stationId.Value;
 
         _logger.LogDebug(
-            "Requesting wagons from {Start} to {End} for time zone {TimeZone}, stationId={StationId}",
+            "Requesting wagons from {Start} to {End} for time zone {TimeZone}, stationId={StationId}, direction={Direction}",
             request.Start,
             request.End,
             timeZoneId,
-            stationId);
+            stationId,
+            direction);
 
         var response = await _client
-            .GetDepartedWagonsAsync(request, cancellationToken: cancellationToken)
+            .GetWagonsAsync(request, cancellationToken: cancellationToken)
             .ResponseAsync
             .ConfigureAwait(false);
 
@@ -60,25 +63,24 @@ internal sealed class GrpcWagonGateway : IWagonGateway
 
     private static DomainWagon MapToDomain(PeriodResponseItem item, string timeZoneId)
     {
-        var arrivalUtc = item.ArrivalTimeUtc?.ToDateTime()
-            ?? throw new InvalidOperationException("gRPC response is missing arrival_time_utc value.");
-        var departureUtc = item.DepartureTimeUtc?.ToDateTime()
-            ?? throw new InvalidOperationException("gRPC response is missing departure_time_utc value.");
+        var arrivalUtc = item.ArrivalTimeUtc?.ToDateTime() ?? DateTime.MinValue;
+        var departureUtc = item.DepartureTimeUtc?.ToDateTime() ?? DateTime.MinValue;
 
         return new DomainWagon(
             item.InventoryNumber,
-            DateTime.SpecifyKind(arrivalUtc, DateTimeKind.Utc),
-            DateTime.SpecifyKind(departureUtc, DateTimeKind.Utc),
+            arrivalUtc != DateTime.MinValue ? DateTime.SpecifyKind(arrivalUtc, DateTimeKind.Utc) : DateTime.MinValue,
+            departureUtc != DateTime.MinValue ? DateTime.SpecifyKind(departureUtc, DateTimeKind.Utc) : DateTime.MinValue,
             item.ArrivalTimeLocal,
             item.DepartureTimeLocal,
             timeZoneId,
-            item.StationName);
+            item.StationName,
+            item.EventType);
     }
 
-    public async Task<IReadOnlyList<Domain.StationInfo>> GetDepartureStationsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Domain.StationInfo>> GetStationsAsync(CancellationToken cancellationToken)
     {
         var response = await _client
-            .GetDepartureStationsAsync(new Station.Empty(), cancellationToken: cancellationToken)
+            .GetStationsAsync(new Station.Empty(), cancellationToken: cancellationToken)
             .ResponseAsync
             .ConfigureAwait(false);
 

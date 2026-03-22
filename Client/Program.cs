@@ -39,6 +39,10 @@ builder.Services.AddGrpcClient<WagonService.WagonServiceClient>((provider, optio
 {
     var serverOptions = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
     options.Address = serverOptions.GetAddressOrDefault();
+}).ConfigureChannel(channel =>
+{
+    channel.MaxReceiveMessageSize = 64 * 1024 * 1024; // 64 MB
+    channel.MaxSendMessageSize = 64 * 1024 * 1024;
 });
 
 builder.Services.AddScoped<IWagonGateway, GrpcWagonGateway>();
