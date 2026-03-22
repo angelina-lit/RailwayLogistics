@@ -1,0 +1,108 @@
+using System.Net;
+using System.Text.Json;
+
+namespace Station.Web.Services;
+
+public class WagonApiClient : IWagonApiClient
+{
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<WagonApiClient> _logger;
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    public WagonApiClient(HttpClient httpClient, ILogger<WagonApiClient> logger)
+    {
+        _httpClient = httpClient;
+        _logger = logger;
+    }
+
+    public async Task<WagonApiResponse> GetWagonsAsync(
+        DateTime start, 
+        DateTime end, 
+        string timeZone, 
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var startStr = start.ToString("yyyy-MM-ddTHH:mm:ss");
+            var endStr = end.ToString("yyyy-MM-ddTHH:mm:ss");
+            var url = $"/api/wagons?start={startStr}&end={endStr}&tz={timeZone}";
+
+            _logger.LogInformation("Calling API: {Url}", url);
+
+            var response = await _httpClient.GetAsync(url, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
+                _logger.LogWarning("API returned {StatusCode}: {Error}", response.StatusCode, errorContent);
+
+                return new WagonApiResponse(
+                    Array.Empty<WagonDto>(),
+                    false,
+                    $"API error: {response.StatusCode}"
+                );
+            }
+
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            _logger.LogDebug("API response: {Content}", content);
+            
+            var apiWagons = JsonSerializer.Deserialize<List<ApiWagon>>(content, JsonOptions);
+
+            if (apiWagons == null)
+            {
+                _logger.LogWarning("API returned null wagons list");
+                return new WagonApiResponse(Array.Empty<WagonDto>(), true, null);
+            }
+
+            var wagons = apiWagons.Select(w => new WagonDto(
+                w.InventoryNumber,
+                w.DepartureTimeUtc,
+                DateTime.TryParse(w.DepartureTimeLocal, out var depLocal) ? depLocal : w.DepartureTimeUtc,
+                w.ArrivalTimeUtc,
+                DateTime.TryParse(w.ArrivalTimeLocal, out var arrLocal) ? arrLocal : w.ArrivalTimeUtc
+            )).ToList();
+
+            _logger.LogInformation("Successfully retrieved {Count} wagons", wagons.Count);
+            return new WagonApiResponse(wagons, true);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "HTTP request failed");
+            return new WagonApiResponse(
+                Array.Empty<WagonDto>(),
+                false,
+                "Backend service is unavailable"
+            );
+        }
+        catch (TaskCanceledException ex)
+        {
+            _logger.LogError(ex, "Request timeout");
+            return new WagonApiResponse(
+                Array.Empty<WagonDto>(),
+                false,
+                "Request timeout"
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error calling API");
+            return new WagonApiResponse(
+                Array.Empty<WagonDto>(),
+                false,
+                "Unexpected error occurred"
+            );
+        }
+    }
+
+    private record ApiWagon(
+        string InventoryNumber,
+        DateTime ArrivalTimeUtc,
+        DateTime DepartureTimeUtc,
+        string ArrivalTimeLocal,
+        string DepartureTimeLocal,
+        string TimeZone
+    );
+}
