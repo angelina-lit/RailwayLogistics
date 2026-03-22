@@ -19,4 +19,6 @@ public interface IWagonRepository
 
     Task<TrainDto?> GetTrainAsync(int trainId, CancellationToken cancellationToken);
     Task<IReadOnlyList<TrainWagonDto>> GetTrainWagonsAsync(int trainId, CancellationToken cancellationToken);
+    Task<StationDetailDto?> GetStationDetailAsync(int stationId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<DailyStatsRow>> GetStationDailyStatsAsync(int stationId, DateTime? startUtc, DateTime? endUtc, CancellationToken cancellationToken);
 }

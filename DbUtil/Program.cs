@@ -223,6 +223,43 @@ else if (mode == "migrate")
         Console.WriteLine(ex.StackTrace);
     }
 }
+else if (mode == "rename-stations")
+{
+    Console.WriteLine("=== Renaming stations to real Russian names ===");
+    await using var conn = await ds.OpenConnectionAsync();
+
+    // First check current names
+    Console.WriteLine("Current stations:");
+    await using var cmdList = ds.CreateCommand("SELECT \"Id\", \"Name\" FROM \"Station\" ORDER BY \"Id\"");
+    await using var rList = await cmdList.ExecuteReaderAsync();
+    var stationIds = new List<int>();
+    while (await rList.ReadAsync())
+    {
+        Console.WriteLine($"  Id={rList.GetInt32(0)} Name={rList.GetString(1)}");
+        stationIds.Add(rList.GetInt32(0));
+    }
+    await rList.CloseAsync();
+
+    // Widen column to fit longer names
+    await using var alter = ds.CreateCommand("ALTER TABLE \"Station\" ALTER COLUMN \"Name\" TYPE VARCHAR(100)");
+    await alter.ExecuteNonQueryAsync();
+    Console.WriteLine("  Widened Name column to VARCHAR(100)");
+
+    var realNames = new Dictionary<int, string>();
+    var names = new[] { "Екатеринбург-Сортировочный", "Челябинск-Главный", "Курган", "Тюмень", "Нижний Тагил", "Каменск-Уральский", "Серов-Сортировочный" };
+    for (int i = 0; i < stationIds.Count && i < names.Length; i++)
+        realNames[stationIds[i]] = names[i];
+
+    foreach (var kv in realNames)
+    {
+        await using var upd = ds.CreateCommand();
+        upd.CommandText = $"UPDATE \"Station\" SET \"Name\" = '{kv.Value}' WHERE \"Id\" = {kv.Key}";
+        await upd.ExecuteNonQueryAsync();
+        Console.WriteLine($"  Station {kv.Key} => {kv.Value}");
+    }
+
+    Console.WriteLine("Done!");
+}
 else if (mode == "verify")
 {
     Console.WriteLine("=== VERIFICATION ===");

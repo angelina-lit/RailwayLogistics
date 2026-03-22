@@ -1,0 +1,335 @@
+@model Station.Web.Services.StationDetailApiDto
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="mb-4">
+    <a asp-controller="Stations" asp-action="Index" class="btn btn-sm" style="background:rgba(99,102,241,0.15); color:#818cf8; border:none; border-radius:8px;">
+        <i class="bi bi-arrow-left me-1"></i>Все станции
+    </a>
+</div>
+
+<!-- Заголовок -->
+<div class="glass-card mb-4">
+    <div class="glass-card-header">
+        <div style="width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg, #6366f1, #a78bfa); display:flex; align-items:center; justify-content:center; font-size:1.4rem;">
+            <i class="bi bi-building text-white"></i>
+        </div>
+        <div>
+            <h5 style="margin:0">@Model.Name</h5>
+            <div style="font-size:0.8rem; opacity:0.5;">ID: @Model.Id</div>
+        </div>
+    </div>
+</div>
+
+<!-- Карточки показателей -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-3 col-md-6">
+        <div class="glass-card">
+            <div class="glass-card-body text-center">
+                <div style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #fbbf24, #f59e0b); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalDepartures</div>
+                <div style="font-size:0.85rem; opacity:0.6; margin-top:0.25rem;"><i class="bi bi-box-arrow-right me-1"></i>Отправлений</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6">
+        <div class="glass-card">
+            <div class="glass-card-body text-center">
+                <div style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #4ade80, #22c55e); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalArrivals</div>
+                <div style="font-size:0.85rem; opacity:0.6; margin-top:0.25rem;"><i class="bi bi-box-arrow-in-right me-1"></i>Прибытий</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6">
+        <div class="glass-card">
+            <div class="glass-card-body text-center">
+                <div style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #818cf8, #6366f1); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalTrains</div>
+                <div style="font-size:0.85rem; opacity:0.6; margin-top:0.25rem;"><i class="bi bi-train-front me-1"></i>Поездов</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6">
+        <div class="glass-card">
+            <div class="glass-card-body text-center">
+                <div style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #f472b6, #ec4899); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalWagons</div>
+                <div style="font-size:0.85rem; opacity:0.6; margin-top:0.25rem;"><i class="bi bi-box-seam me-1"></i>Уникальных вагонов</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Фильтр периода -->
+<div class="glass-card mb-4">
+    <div class="glass-card-header">
+        <div class="icon-badge"><i class="bi bi-calendar-range text-white"></i></div>
+        <h5>Период статистики</h5>
+    </div>
+    <div class="glass-card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-lg-4 col-md-6">
+                <label for="statsStart" class="form-label">Начало</label>
+                <input type="datetime-local" id="statsStart" class="form-control" />
+            </div>
+            <div class="col-lg-4 col-md-6">
+                <label for="statsEnd" class="form-label">Конец</label>
+                <input type="datetime-local" id="statsEnd" class="form-control" />
+            </div>
+            <div class="col-lg-2 col-md-6">
+                <button class="btn btn-accent w-100" onclick="loadStats()">
+                    <i class="bi bi-arrow-repeat me-1"></i>Обновить
+                </button>
+            </div>
+            <div class="col-lg-2 col-md-6">
+                <button class="btn w-100" style="background:rgba(99,102,241,0.15); color:#818cf8; border:none; border-radius:10px; padding:0.65rem;" onclick="loadStats(true)">
+                    <i class="bi bi-arrows-fullscreen me-1"></i>Весь период
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Диаграммы -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="glass-card">
+            <div class="glass-card-header">
+                <div class="icon-badge"><i class="bi bi-pie-chart text-white"></i></div>
+                <h5>Соотношение событий</h5>
+            </div>
+            <div class="glass-card-body" style="display:flex; justify-content:center;">
+                <div style="max-width:280px; width:100%;">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="glass-card">
+            <div class="glass-card-header">
+                <div class="icon-badge"><i class="bi bi-bar-chart text-white"></i></div>
+                <h5>Отправления и прибытия по дням</h5>
+            </div>
+            <div class="glass-card-body">
+                <canvas id="barChart" style="max-height:320px;"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="glass-card">
+            <div class="glass-card-header">
+                <div class="icon-badge"><i class="bi bi-graph-up text-white"></i></div>
+                <h5>Динамика нагрузки</h5>
+            </div>
+            <div class="glass-card-body">
+                <canvas id="lineChart" style="max-height:320px;"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="glass-card">
+            <div class="glass-card-header">
+                <div class="icon-badge"><i class="bi bi-speedometer2 text-white"></i></div>
+                <h5>Круговая нагрузка</h5>
+            </div>
+            <div class="glass-card-body" style="display:flex; justify-content:center;">
+                <div style="max-width:280px; width:100%;">
+                    <canvas id="doughnutChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const stationId = @Model.Id;
+    let pieChart, barChart, lineChart, doughnutChart;
+
+    const chartColors = {
+        departures: 'rgba(251, 191, 36, 0.85)',
+        departuresBg: 'rgba(251, 191, 36, 0.15)',
+        arrivals: 'rgba(74, 222, 128, 0.85)',
+        arrivalsBg: 'rgba(74, 222, 128, 0.15)',
+        total: 'rgba(129, 140, 248, 0.85)',
+        totalBg: 'rgba(129, 140, 248, 0.15)',
+        pink: 'rgba(244, 114, 182, 0.85)',
+        pinkBg: 'rgba(244, 114, 182, 0.15)'
+    };
+
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.borderColor = 'rgba(49, 49, 70, 0.5)';
+    Chart.defaults.font.family = 'Inter';
+
+    // Initial data from server
+    const initialData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DailyStats, new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }));
+    renderCharts(initialData, @Model.TotalDepartures, @Model.TotalArrivals);
+
+    function loadStats(fullPeriod) {
+        let url = `/Stations/StationStats?id=${stationId}`;
+        if (!fullPeriod) {
+            const s = document.getElementById('statsStart').value;
+            const e = document.getElementById('statsEnd').value;
+            if (s && e) url += `&start=${encodeURIComponent(s)}&end=${encodeURIComponent(e)}`;
+        }
+
+        fetch(url)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) return;
+                const ds = data.dailyStats || [];
+                const depSum = ds.reduce((a, d) => a + d.departures, 0);
+                const arrSum = ds.reduce((a, d) => a + d.arrivals, 0);
+                renderCharts(ds, depSum, arrSum);
+            });
+    }
+
+    function renderCharts(dailyStats, totalDep, totalArr) {
+        const labels = dailyStats.map(d => d.date);
+        const deps = dailyStats.map(d => d.departures);
+        const arrs = dailyStats.map(d => d.arrivals);
+        const totals = dailyStats.map(d => d.departures + d.arrivals);
+
+        // Pie chart
+        if (pieChart) pieChart.destroy();
+        pieChart = new Chart(document.getElementById('pieChart'), {
+            type: 'pie',
+            data: {
+                labels: ['Отправления', 'Прибытия'],
+                datasets: [{
+                    data: [totalDep, totalArr],
+                    backgroundColor: [chartColors.departures, chartColors.arrivals],
+                    borderWidth: 0,
+                    hoverOffset: 12
+                }]
+            },
+            options: {
+                responsive: true,
+                animation: { animateRotate: true, duration: 1200, easing: 'easeOutQuart' },
+                plugins: {
+                    legend: { position: 'bottom', labels: { padding: 16, usePointStyle: true, pointStyleWidth: 10 } }
+                }
+            }
+        });
+
+        // Bar chart
+        if (barChart) barChart.destroy();
+        barChart = new Chart(document.getElementById('barChart'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Отправления',
+                        data: deps,
+                        backgroundColor: chartColors.departures,
+                        borderRadius: 6,
+                        borderSkipped: false
+                    },
+                    {
+                        label: 'Прибытия',
+                        data: arrs,
+                        backgroundColor: chartColors.arrivals,
+                        borderRadius: 6,
+                        borderSkipped: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                animation: { duration: 1000, easing: 'easeOutQuart' },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, grid: { color: 'rgba(49,49,70,0.3)' } }
+                },
+                plugins: {
+                    legend: { labels: { usePointStyle: true, pointStyleWidth: 10 } }
+                }
+            }
+        });
+
+        // Line chart
+        if (lineChart) lineChart.destroy();
+        lineChart = new Chart(document.getElementById('lineChart'), {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Общая нагрузка',
+                        data: totals,
+                        borderColor: chartColors.total,
+                        backgroundColor: chartColors.totalBg,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        pointHoverRadius: 7,
+                        borderWidth: 2.5
+                    },
+                    {
+                        label: 'Отправления',
+                        data: deps,
+                        borderColor: chartColors.departures,
+                        backgroundColor: chartColors.departuresBg,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        borderWidth: 2
+                    },
+                    {
+                        label: 'Прибытия',
+                        data: arrs,
+                        borderColor: chartColors.arrivals,
+                        backgroundColor: chartColors.arrivalsBg,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        borderWidth: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                animation: { duration: 1200, easing: 'easeOutQuart' },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, grid: { color: 'rgba(49,49,70,0.3)' } }
+                },
+                plugins: {
+                    legend: { labels: { usePointStyle: true, pointStyleWidth: 10 } }
+                }
+            }
+        });
+
+        // Doughnut chart — per-day distribution
+        const totalAll = totalDep + totalArr;
+        const avgPerDay = dailyStats.length > 0 ? Math.round(totalAll / dailyStats.length) : 0;
+        const maxDay = totals.length > 0 ? Math.max(...totals) : 0;
+        const minDay = totals.length > 0 ? Math.min(...totals) : 0;
+
+        if (doughnutChart) doughnutChart.destroy();
+        doughnutChart = new Chart(document.getElementById('doughnutChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Среднее/день', 'Макс/день', 'Мин/день'],
+                datasets: [{
+                    data: [avgPerDay, maxDay, minDay],
+                    backgroundColor: [chartColors.total, chartColors.pink, chartColors.departures],
+                    borderWidth: 0,
+                    hoverOffset: 10
+                }]
+            },
+            options: {
+                responsive: true,
+                cutout: '60%',
+                animation: { animateRotate: true, duration: 1400, easing: 'easeOutQuart' },
+                plugins: {
+                    legend: { position: 'bottom', labels: { padding: 16, usePointStyle: true, pointStyleWidth: 10 } }
+                }
+            }
+        });
+    }
+</script>
+}

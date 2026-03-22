@@ -50,6 +50,7 @@ builder.Services.AddScoped<IGetWagonsQuery, GetWagonsQuery>();
 builder.Services.AddSingleton<IEndpoint, GetWagonsEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetStationsEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetTrainEndpoint>();
+builder.Services.AddSingleton<IEndpoint, GetStationDetailEndpoint>();
 var app = builder.Build();
 
 app.UseSwagger();

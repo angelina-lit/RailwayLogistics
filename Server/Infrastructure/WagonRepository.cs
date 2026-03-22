@@ -184,6 +184,79 @@ ORDER BY tw.""PositionInTrain"";";
         return rows.ToList();
     }
 
+    private const string StationDetailSql = @"SELECT s.""Id"", s.""Name"",
+       (SELECT COUNT(*)::int FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath"" WHERE p.""IdStation""=s.""Id"" AND ee.""Type""=1) AS ""TotalDepartures"",
+       (SELECT COUNT(*)::int FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath"" WHERE p.""IdStation""=s.""Id"" AND ee.""Type""=0) AS ""TotalArrivals"",
+       (SELECT COUNT(*)::int FROM ""Train"" t WHERE t.""StationId""=s.""Id"") AS ""TotalTrains"",
+       (SELECT COUNT(DISTINCT tw.""EpcId"")::int FROM ""TrainWagon"" tw JOIN ""Train"" t ON t.""Id""=tw.""TrainId"" WHERE t.""StationId""=s.""Id"") AS ""TotalWagons""
+FROM ""Station"" s WHERE s.""Id""=@stationId;";
+
+    private const string DailyStatsSql = @"SELECT d.""day"" AS ""Date"",
+       COALESCE(dep.cnt, 0)::int AS ""Departures"",
+       COALESCE(arr.cnt, 0)::int AS ""Arrivals""
+FROM (
+    SELECT generate_series(
+        @startDate::date,
+        @endDate::date,
+        '1 day'::interval
+    )::date AS ""day""
+) d
+LEFT JOIN (
+    SELECT (ee.""Time"" AT TIME ZONE 'UTC')::date AS ""day"", COUNT(*)::int AS cnt
+    FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath""
+    WHERE p.""IdStation""=@stationId AND ee.""Type""=1
+      AND ee.""Time"" >= @startTs AND ee.""Time"" <= @endTs
+    GROUP BY (ee.""Time"" AT TIME ZONE 'UTC')::date
+) dep ON dep.""day""=d.""day""
+LEFT JOIN (
+    SELECT (ee.""Time"" AT TIME ZONE 'UTC')::date AS ""day"", COUNT(*)::int AS cnt
+    FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath""
+    WHERE p.""IdStation""=@stationId AND ee.""Type""=0
+      AND ee.""Time"" >= @startTs AND ee.""Time"" <= @endTs
+    GROUP BY (ee.""Time"" AT TIME ZONE 'UTC')::date
+) arr ON arr.""day""=d.""day""
+ORDER BY d.""day"";";    
+
+    private const string EventDateRangeSql = @"SELECT MIN(ee.""Time""), MAX(ee.""Time"")
+FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath""
+WHERE p.""IdStation""=@stationId;";
+
+    public async Task<StationDetailDto?> GetStationDetailAsync(int stationId, CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        var cmd = new CommandDefinition(StationDetailSql, new { stationId }, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        return await connection.QueryFirstOrDefaultAsync<StationDetailDto>(cmd);
+    }
+
+    public async Task<IReadOnlyList<DailyStatsRow>> GetStationDailyStatsAsync(int stationId, DateTime? startUtc, DateTime? endUtc, CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+
+        DateTime startFull, endFull;
+        if (startUtc.HasValue && endUtc.HasValue)
+        {
+            startFull = startUtc.Value;
+            endFull = endUtc.Value;
+        }
+        else
+        {
+            var rangeCmd = new CommandDefinition(EventDateRangeSql, new { stationId }, commandType: CommandType.Text, cancellationToken: cancellationToken);
+            var range = await connection.QueryFirstOrDefaultAsync<(DateTime? min, DateTime? max)>(rangeCmd);
+            startFull = range.min ?? DateTime.UtcNow.AddDays(-30);
+            endFull = range.max ?? DateTime.UtcNow;
+        }
+
+        var startDate = startFull.Date;
+        var endDate = endFull.Date;
+
+        var startTs = startFull;
+        var endTs = endFull;
+
+        var cmd = new CommandDefinition(DailyStatsSql, new { stationId, startDate, endDate, startTs, endTs }, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        var rows = await connection.QueryAsync<DailyStatsRow>(cmd);
+        return rows.ToList();
+    }
+
     private sealed record WagonRow(
         string InventoryNumber,
         DateTime? ArrivalTimeUtc,

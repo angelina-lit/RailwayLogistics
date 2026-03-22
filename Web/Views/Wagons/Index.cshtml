@@ -1,6 +1,6 @@
 @model Station.Web.Models.WagonListViewModel
 @{
-    ViewData["Title"] = "Wagon Tracker";
+    ViewData["Title"] = "Вагоны";
 }
 
 @if (Model.HasError)
@@ -14,24 +14,24 @@
 <div class="glass-card mb-4">
     <div class="glass-card-header">
         <div class="icon-badge"><i class="bi bi-funnel text-white"></i></div>
-        <h5>Search Filters</h5>
+        <h5>Фильтры поиска</h5>
     </div>
     <div class="glass-card-body">
         <form asp-controller="Wagons" asp-action="Search" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <div class="row g-3 align-items-end">
-                <div class="col-lg-3 col-md-6">
-                    <label for="StartDate" class="form-label">Start Date</label>
+                <div class="col-lg-2 col-md-6">
+                    <label for="StartDate" class="form-label">Начало периода</label>
                     <input name="StartDate" id="StartDate" type="datetime-local" class="form-control"
                            value="@Model.SearchCriteria.StartDate?.ToString("yyyy-MM-ddTHH:mm")" />
                 </div>
-                <div class="col-lg-3 col-md-6">
-                    <label for="EndDate" class="form-label">End Date</label>
+                <div class="col-lg-2 col-md-6">
+                    <label for="EndDate" class="form-label">Конец периода</label>
                     <input name="EndDate" id="EndDate" type="datetime-local" class="form-control"
                            value="@Model.SearchCriteria.EndDate?.ToString("yyyy-MM-ddTHH:mm")" />
                 </div>
                 <div class="col-lg-2 col-md-6">
-                    <label for="TimeZone" class="form-label">Time Zone</label>
+                    <label for="TimeZone" class="form-label">Часовой пояс</label>
                     <select name="TimeZone" id="TimeZone" class="form-select">
                         @foreach (var tz in Model.SearchCriteria.AvailableTimeZones)
                         {
@@ -40,9 +40,9 @@
                     </select>
                 </div>
                 <div class="col-lg-2 col-md-6">
-                    <label for="StationId" class="form-label">Station</label>
+                    <label for="StationId" class="form-label">Станция</label>
                     <select name="StationId" id="StationId" class="form-select">
-                        <option value="">All Stations</option>
+                        <option value="">Все станции</option>
                         @foreach (var station in Model.SearchCriteria.AvailableStations)
                         {
                             <option value="@station.Id" selected="@(station.Id == Model.SearchCriteria.StationId)">@station.Name</option>
@@ -50,16 +50,22 @@
                     </select>
                 </div>
                 <div class="col-lg-1 col-md-6">
-                    <label for="Direction" class="form-label">Direction</label>
+                    <label for="Direction" class="form-label">Событие</label>
                     <select name="Direction" id="Direction" class="form-select">
-                        <option value="0" selected="@(Model.SearchCriteria.Direction == 0)">All</option>
-                        <option value="1" selected="@(Model.SearchCriteria.Direction == 1)">Departed</option>
-                        <option value="2" selected="@(Model.SearchCriteria.Direction == 2)">Arrived</option>
+                        <option value="0" selected="@(Model.SearchCriteria.Direction == 0)">Все</option>
+                        <option value="1" selected="@(Model.SearchCriteria.Direction == 1)">Отправление</option>
+                        <option value="2" selected="@(Model.SearchCriteria.Direction == 2)">Прибытие</option>
+                    </select>
+                </div>
+                <div class="col-lg-2 col-md-6">
+                    <label for="TrainFilter" class="form-label">Поезд</label>
+                    <select name="TrainFilter" id="TrainFilter" class="form-select">
+                        <option value="">Все поезда</option>
                     </select>
                 </div>
                 <div class="col-lg-1 col-md-12">
                     <button type="submit" class="btn btn-accent w-100">
-                        <i class="bi bi-search me-1"></i>Search
+                        <i class="bi bi-search me-1"></i>Найти
                     </button>
                 </div>
             </div>
@@ -72,24 +78,24 @@
     <div class="glass-card">
         <div class="glass-card-header">
             <div class="icon-badge"><i class="bi bi-table text-white"></i></div>
-            <h5>Results</h5>
+            <h5>Результаты</h5>
             <span class="stat-pill ms-auto">
                 <i class="bi bi-box-seam"></i>
-                @Model.Wagons.Count wagons
+                @Model.Wagons.Count вагонов
             </span>
         </div>
         <div class="table-wrapper">
-            <table class="data-table">
+            <table class="data-table" id="wagonsTable">
                 <thead>
                     <tr>
-                        <th>EPC</th>
-                        <th>Station</th>
-                        <th>Event</th>
-                        <th>Train</th>
-                        <th>Departure (UTC)</th>
-                        <th>Departure (@Model.SearchCriteria.TimeZone)</th>
-                        <th>Arrival (UTC)</th>
-                        <th>Arrival (@Model.SearchCriteria.TimeZone)</th>
+                        <th>Инв. номер</th>
+                        <th>Станция</th>
+                        <th>Событие</th>
+                        <th>Поезд</th>
+                        <th>Отправление (UTC)</th>
+                        <th>Отправление (@Model.SearchCriteria.TimeZone)</th>
+                        <th>Прибытие (UTC)</th>
+                        <th>Прибытие (@Model.SearchCriteria.TimeZone)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -107,15 +113,15 @@
                             data-train-number="@wagon.TrainNumber"
                             data-position="@wagon.PositionInTrain">
                             <td><span class="badge-epc">@wagon.Epc</span></td>
-                            <td><span class="badge-station">@wagon.StationName</span></td>
+                            <td><a href="#" class="badge-station station-link" data-station-name="@wagon.StationName" onclick="event.stopPropagation();">@wagon.StationName</a></td>
                             <td>
                                 @if (wagon.EventType == "Departed")
                                 {
-                                    <span class="badge-departed"><i class="bi bi-box-arrow-right me-1"></i>Departed</span>
+                                    <span class="badge-departed"><i class="bi bi-box-arrow-right me-1"></i>Отправлен</span>
                                 }
                                 else
                                 {
-                                    <span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Arrived</span>
+                                    <span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Прибыл</span>
                                 }
                             </td>
                             <td>
@@ -146,8 +152,8 @@ else if (Model.HasSearched && !Model.HasError)
     <div class="glass-card">
         <div class="empty-state">
             <i class="bi bi-inbox"></i>
-            <p>No wagons found for the specified period.</p>
-            <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.6;">Try adjusting dates, time zone or station filter.</p>
+            <p>Вагоны не найдены за указанный период.</p>
+            <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.6;">Попробуйте изменить даты, часовой пояс или станцию.</p>
         </div>
     </div>
 }
@@ -156,17 +162,17 @@ else if (!Model.HasSearched && !Model.HasError)
     <div class="glass-card">
         <div class="empty-state">
             <i class="bi bi-train-front"></i>
-            <p>Select search filters and click <strong>Search</strong> to find wagons.</p>
+            <p>Выберите параметры поиска и нажмите <strong>Найти</strong>.</p>
         </div>
     </div>
 }
 
-<!-- Wagon Detail Modal -->
+<!-- Модальное окно вагона -->
 <div class="modal fade" id="wagonModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08);">
-                <h5 class="modal-title"><i class="bi bi-box-seam me-2"></i>Wagon Detail</h5>
+                <h5 class="modal-title"><i class="bi bi-box-seam me-2"></i>Информация о вагоне</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body" id="wagonModalBody">
@@ -175,12 +181,12 @@ else if (!Model.HasSearched && !Model.HasError)
     </div>
 </div>
 
-<!-- Train Detail Modal -->
+<!-- Модальное окно поезда -->
 <div class="modal fade" id="trainModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content" style="background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08);">
-                <h5 class="modal-title"><i class="bi bi-train-front me-2"></i>Train Detail</h5>
+                <h5 class="modal-title"><i class="bi bi-train-front me-2"></i>Информация о поезде</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body" id="trainModalBody">
@@ -192,49 +198,96 @@ else if (!Model.HasSearched && !Model.HasError)
 
 @section Scripts {
 <script>
+    // Station name → id map from dropdown
+    (function() {
+        const stationSelect = document.getElementById('StationId');
+        const map = {};
+        if (stationSelect) {
+            stationSelect.querySelectorAll('option').forEach(opt => {
+                if (opt.value) map[opt.textContent.trim()] = opt.value;
+            });
+        }
+        document.querySelectorAll('.station-link').forEach(link => {
+            const name = link.dataset.stationName;
+            const sid = map[name];
+            if (sid) {
+                link.href = '/Stations/Detail/' + sid;
+            } else {
+                link.style.pointerEvents = 'none';
+            }
+        });
+    })();
+
+    // Train filter: populate from table data and filter rows
+    (function() {
+        const rows = document.querySelectorAll('.wagon-row');
+        const trainSelect = document.getElementById('TrainFilter');
+        if (!trainSelect || !rows.length) return;
+        const trains = new Map();
+        rows.forEach(r => {
+            const tid = r.dataset.trainId;
+            const tn = r.dataset.trainNumber;
+            if (tid && tn) trains.set(tid, tn);
+        });
+        trains.forEach((name, id) => {
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = name;
+            trainSelect.appendChild(opt);
+        });
+        trainSelect.addEventListener('change', function() {
+            const val = this.value;
+            rows.forEach(r => {
+                if (!val || r.dataset.trainId === val) r.style.display = '';
+                else r.style.display = 'none';
+            });
+        });
+    })();
+
     document.querySelectorAll('.wagon-row').forEach(row => {
         row.addEventListener('click', function () {
             const d = this.dataset;
             const fmt = v => v || '—';
-            let trainHtml = '<span style="opacity:0.4">Not assigned</span>';
+            const evRu = d.event === 'Departed' ? 'Отправлен' : 'Прибыл';
+            let trainHtml = '<span style="opacity:0.4">Не привязан</span>';
             if (d.trainId) {
-                trainHtml = `<a href="#" onclick="bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide(); showTrain(${d.trainId}); return false;" class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</a> &nbsp; Position: <strong>${d.position}</strong>`;
+                trainHtml = `<a href="#" onclick="bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide(); showTrain(${d.trainId}); return false;" class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</a> &nbsp; Позиция: <strong>${d.position}</strong>`;
             }
             document.getElementById('wagonModalBody').innerHTML = `
                 <div class="mb-3">
-                    <div class="mb-2"><span style="opacity:0.6">EPC (Inventory Number)</span></div>
+                    <div class="mb-2"><span style="opacity:0.6">Инвентарный номер (EPC)</span></div>
                     <div style="font-size:1.3rem; font-weight:600; font-family:monospace;">${d.epc}</div>
                 </div>
                 <div class="row mb-3">
                     <div class="col-6">
-                        <span style="opacity:0.6">Station</span><br/>
+                        <span style="opacity:0.6">Станция</span><br/>
                         <span class="badge-station">${d.station}</span>
                     </div>
                     <div class="col-6">
-                        <span style="opacity:0.6">Event</span><br/>
+                        <span style="opacity:0.6">Событие</span><br/>
                         <span class="${d.event === 'Departed' ? 'badge-departed' : 'badge-arrived'}">
-                            <i class="bi ${d.event === 'Departed' ? 'bi-box-arrow-right' : 'bi-box-arrow-in-right'} me-1"></i>${d.event}
+                            <i class="bi ${d.event === 'Departed' ? 'bi-box-arrow-right' : 'bi-box-arrow-in-right'} me-1"></i>${evRu}
                         </span>
                     </div>
                 </div>
                 <div class="row mb-3">
                     <div class="col-6">
-                        <span style="opacity:0.6">Departure (UTC)</span><br/><strong>${fmt(d.depUtc)}</strong>
+                        <span style="opacity:0.6">Отправление (UTC)</span><br/><strong>${fmt(d.depUtc)}</strong>
                     </div>
                     <div class="col-6">
-                        <span style="opacity:0.6">Departure (Local)</span><br/><strong>${fmt(d.depLocal)}</strong>
+                        <span style="opacity:0.6">Отправление (местное)</span><br/><strong>${fmt(d.depLocal)}</strong>
                     </div>
                 </div>
                 <div class="row mb-3">
                     <div class="col-6">
-                        <span style="opacity:0.6">Arrival (UTC)</span><br/><strong>${fmt(d.arrUtc)}</strong>
+                        <span style="opacity:0.6">Прибытие (UTC)</span><br/><strong>${fmt(d.arrUtc)}</strong>
                     </div>
                     <div class="col-6">
-                        <span style="opacity:0.6">Arrival (Local)</span><br/><strong>${fmt(d.arrLocal)}</strong>
+                        <span style="opacity:0.6">Прибытие (местное)</span><br/><strong>${fmt(d.arrLocal)}</strong>
                     </div>
                 </div>
                 <div>
-                    <span style="opacity:0.6">Train</span><br/>${trainHtml}
+                    <span style="opacity:0.6">Поезд</span><br/>${trainHtml}
                 </div>
             `;
             new bootstrap.Modal(document.getElementById('wagonModal')).show();
@@ -262,33 +315,33 @@ else if (!Model.HasSearched && !Model.HasError)
                 body.innerHTML = `
                     <div class="row mb-3">
                         <div class="col-6">
-                            <span style="opacity:0.6">Train Number</span><br/>
+                            <span style="opacity:0.6">Номер поезда</span><br/>
                             <span style="font-size:1.2rem; font-weight:600;">${data.number}</span>
                         </div>
                         <div class="col-6">
-                            <span style="opacity:0.6">Station</span><br/>
+                            <span style="opacity:0.6">Станция</span><br/>
                             <span class="badge-station">${data.stationName}</span>
                         </div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-6">
-                            <span style="opacity:0.6">Departure (UTC)</span><br/><strong>${depUtc}</strong>
+                            <span style="opacity:0.6">Отправление (UTC)</span><br/><strong>${depUtc}</strong>
                         </div>
                         <div class="col-6">
-                            <span style="opacity:0.6">Arrival (UTC)</span><br/><strong>${arrUtc}</strong>
+                            <span style="opacity:0.6">Прибытие (UTC)</span><br/><strong>${arrUtc}</strong>
                         </div>
                     </div>
-                    <div class="mb-2"><span style="opacity:0.6">Wagons in train</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span></div>
+                    <div class="mb-2"><span style="opacity:0.6">Вагоны в составе</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span></div>
                     <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
                         <table class="data-table" style="margin:0">
-                            <thead><tr><th style="width:80px">Pos</th><th>Wagon EPC</th></tr></thead>
+                            <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>
                             <tbody>${wagonRows}</tbody>
                         </table>
                     </div>
                 `;
             })
             .catch(err => {
-                body.innerHTML = `<div class="text-center py-4" style="color:#f87171">Error loading train: ${err.message}</div>`;
+                body.innerHTML = `<div class="text-center py-4" style="color:#f87171">Ошибка загрузки: ${err.message}</div>`;
             });
     }
 </script>

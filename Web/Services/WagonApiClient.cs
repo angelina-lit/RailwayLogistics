@@ -149,6 +149,31 @@ public class WagonApiClient : IWagonApiClient
         }
     }
 
+    public async Task<StationDetailApiDto?> GetStationDetailAsync(int stationId, string? start = null, string? end = null, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var url = $"/api/stations/{stationId}";
+            if (!string.IsNullOrEmpty(start) && !string.IsNullOrEmpty(end))
+                url += $"?start={start}&end={end}";
+
+            var response = await _httpClient.GetAsync(url, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Failed to fetch station detail {StationId}: {StatusCode}", stationId, response.StatusCode);
+                return null;
+            }
+
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            return JsonSerializer.Deserialize<StationDetailApiDto>(content, JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching station detail {StationId}", stationId);
+            return null;
+        }
+    }
+
     private record ApiWagon(
         string InventoryNumber,
         DateTime ArrivalTimeUtc,

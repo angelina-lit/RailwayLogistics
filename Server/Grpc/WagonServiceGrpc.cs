@@ -131,6 +131,38 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
         return detail;
     }
 
+    public override async Task<StationDetailResponse> GetStationDetail(StationDetailRequest request, ServerCallContext context)
+    {
+        var detail = await _repository.GetStationDetailAsync(request.StationId, context.CancellationToken);
+        if (detail == null)
+            throw new RpcException(new Status(StatusCode.NotFound, $"Station {request.StationId} not found"));
+
+        DateTime? startUtc = request.Start != null ? request.Start.ToDateTime() : null;
+        DateTime? endUtc = request.End != null ? request.End.ToDateTime() : null;
+
+        _logger.LogInformation("GetStationDetail: stationId={StationId}, start={Start}, end={End}, hasStart={HasStart}, hasEnd={HasEnd}",
+            request.StationId, startUtc, endUtc, request.Start != null, request.End != null);
+
+        var dailyStats = await _repository.GetStationDailyStatsAsync(request.StationId, startUtc, endUtc, context.CancellationToken);
+
+        var response = new StationDetailResponse
+        {
+            Id = detail.Id,
+            Name = detail.Name,
+            TotalDepartures = detail.TotalDepartures,
+            TotalArrivals = detail.TotalArrivals,
+            TotalTrains = detail.TotalTrains,
+            TotalWagons = detail.TotalWagons
+        };
+        response.DailyStats.AddRange(dailyStats.Select(ds => new DailyStats
+        {
+            Date = ds.Date.ToString("yyyy-MM-dd"),
+            Departures = ds.Departures,
+            Arrivals = ds.Arrivals
+        }));
+        return response;
+    }
+
     private static string FormatLocal(DateTime value)
     {
         return value.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);

@@ -12,3 +12,16 @@ public sealed record TrainDto(
 public sealed record TrainWagonDto(
     int PositionInTrain,
     string InventoryNumber);
+
+public sealed record StationDetailDto(
+    int Id,
+    string Name,
+    int TotalDepartures,
+    int TotalArrivals,
+    int TotalTrains,
+    int TotalWagons);
+
+public sealed record DailyStatsRow(
+    DateTime Date,
+    int Departures,
+    int Arrivals);

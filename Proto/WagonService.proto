@@ -65,8 +65,31 @@ message TrainDetail {
   repeated TrainWagonItem wagons = 8;
 }
 
+message StationDetailRequest {
+  int32 station_id = 1;
+  optional google.protobuf.Timestamp start = 2;
+  optional google.protobuf.Timestamp end = 3;
+}
+
+message StationDetailResponse {
+  int32 id = 1;
+  string name = 2;
+  int32 total_departures = 3;
+  int32 total_arrivals = 4;
+  int32 total_trains = 5;
+  int32 total_wagons = 6;
+  repeated DailyStats daily_stats = 7;
+}
+
+message DailyStats {
+  string date = 1;
+  int32 departures = 2;
+  int32 arrivals = 3;
+}
+
 service WagonService {
   rpc GetWagons(PeriodRequest) returns (WagonList);
   rpc GetStations(Empty) returns (StationList);
   rpc GetTrain(TrainRequest) returns (TrainDetail);
+  rpc GetStationDetail(StationDetailRequest) returns (StationDetailResponse);
 }

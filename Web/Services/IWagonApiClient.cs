@@ -5,6 +5,7 @@ public interface IWagonApiClient
     Task<WagonApiResponse> GetWagonsAsync(DateTime start, DateTime end, string timeZone, int? stationId, int direction, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<StationOptionDto>> GetStationsAsync(CancellationToken cancellationToken = default);
     Task<TrainDetailDto?> GetTrainAsync(int trainId, CancellationToken cancellationToken = default);
+    Task<StationDetailApiDto?> GetStationDetailAsync(int stationId, string? start = null, string? end = null, CancellationToken cancellationToken = default);
 }
 
 public record WagonApiResponse(
@@ -40,3 +41,15 @@ public record TrainDetailDto(
 );
 
 public record TrainWagonDto(int PositionInTrain, string InventoryNumber);
+
+public record StationDetailApiDto(
+    int Id,
+    string Name,
+    int TotalDepartures,
+    int TotalArrivals,
+    int TotalTrains,
+    int TotalWagons,
+    IReadOnlyList<DailyStatsApiDto> DailyStats
+);
+
+public record DailyStatsApiDto(string Date, int Departures, int Arrivals);
