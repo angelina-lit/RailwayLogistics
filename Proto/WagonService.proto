@@ -1,0 +1,27 @@
+syntax = "proto3";
+package station;
+option csharp_namespace = "Station";
+
+import "google/protobuf/timestamp.proto";
+
+message PeriodRequest {
+  google.protobuf.Timestamp start = 1; // UTC
+  google.protobuf.Timestamp end   = 2; // UTC
+  string time_zone = 3;
+}
+
+message Wagon {
+  string inventory_number = 1;
+  google.protobuf.Timestamp arrival_time_utc = 2;   // UTC
+  google.protobuf.Timestamp departure_time_utc = 3; // UTC
+  string arrival_time_local = 4;
+  string departure_time_local = 5;
+}
+
+message WagonList {
+  repeated Wagon items = 1;
+}
+
+service WagonService {
+  rpc GetDepartedWagons(PeriodRequest) returns (WagonList);
+}

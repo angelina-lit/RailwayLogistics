@@ -1,0 +1,11 @@
+using System;
+
+namespace Client.Domain;
+
+public sealed record Wagon(
+    string InventoryNumber,
+    DateTime ArrivalTimeUtc,
+    DateTime DepartureTimeUtc,
+    string ArrivalTimeLocal,
+    string DepartureTimeLocal,
+    string TimeZoneId);
