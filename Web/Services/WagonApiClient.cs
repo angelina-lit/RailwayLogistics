@@ -69,7 +69,10 @@ public class WagonApiClient : IWagonApiClient
                 w.ArrivalTimeUtc,
                 DateTime.TryParse(w.ArrivalTimeLocal, out var arrLocal) ? arrLocal : w.ArrivalTimeUtc,
                 w.StationName ?? string.Empty,
-                w.EventType ?? string.Empty
+                w.EventType ?? string.Empty,
+                w.TrainId,
+                w.TrainNumber ?? string.Empty,
+                w.PositionInTrain
             )).ToList();
 
             _logger.LogInformation("Successfully retrieved {Count} wagons", wagons.Count);
@@ -125,6 +128,27 @@ public class WagonApiClient : IWagonApiClient
         }
     }
 
+    public async Task<TrainDetailDto?> GetTrainAsync(int trainId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await _httpClient.GetAsync($"/api/trains/{trainId}", cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Failed to fetch train {TrainId}: {StatusCode}", trainId, response.StatusCode);
+                return null;
+            }
+
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            return JsonSerializer.Deserialize<TrainDetailDto>(content, JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching train {TrainId}", trainId);
+            return null;
+        }
+    }
+
     private record ApiWagon(
         string InventoryNumber,
         DateTime ArrivalTimeUtc,
@@ -133,6 +157,9 @@ public class WagonApiClient : IWagonApiClient
         string DepartureTimeLocal,
         string TimeZone,
         string? StationName,
-        string? EventType
+        string? EventType,
+        int? TrainId,
+        string? TrainNumber,
+        int PositionInTrain
     );
 }

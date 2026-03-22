@@ -99,7 +99,10 @@ public class WagonsController : Controller
             ArrivalTimeLocal = w.ArrivalTimeLocal,
             TimeZone = searchModel.TimeZone,
             StationName = w.StationName,
-            EventType = w.EventType
+            EventType = w.EventType,
+            TrainId = w.TrainId,
+            TrainNumber = w.TrainNumber,
+            PositionInTrain = w.PositionInTrain
         }).ToList();
 
         var viewModel = new WagonListViewModel
@@ -110,6 +113,31 @@ public class WagonsController : Controller
         };
 
         return View("Index", viewModel);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> TrainDetail(int id, CancellationToken cancellationToken)
+    {
+        var train = await _apiClient.GetTrainAsync(id, cancellationToken);
+        if (train == null)
+            return Json(new { error = "Train not found" });
+
+        var vm = new TrainDetailViewModel
+        {
+            Id = train.Id,
+            Number = train.Number,
+            StationName = train.StationName,
+            DepartureTimeUtc = train.DepartureTimeUtc,
+            ArrivalTimeUtc = train.ArrivalTimeUtc,
+            Status = train.Status,
+            WagonCount = train.WagonCount,
+            Wagons = train.Wagons.Select(w => new TrainWagonViewModel
+            {
+                PositionInTrain = w.PositionInTrain,
+                InventoryNumber = w.InventoryNumber
+            }).ToList()
+        };
+        return Json(vm);
     }
 
     private async Task<List<StationOption>> LoadStationsAsync(CancellationToken cancellationToken)

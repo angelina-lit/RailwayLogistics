@@ -10,4 +10,7 @@ public sealed record Wagon(
     string DepartureTimeLocal,
     string TimeZoneId,
     string StationName,
-    string EventType);
+    string EventType,
+    int? TrainId = null,
+    string TrainNumber = "",
+    int PositionInTrain = 0);

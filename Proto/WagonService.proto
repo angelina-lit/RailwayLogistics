@@ -21,6 +21,9 @@ message Wagon {
   string departure_time_local = 5;
   string station_name = 6;
   string event_type = 7;
+  optional int32 train_id = 8;
+  string train_number = 9;
+  int32 position_in_train = 10;
 }
 
 message Empty {}
@@ -38,7 +41,32 @@ message WagonList {
   repeated Wagon items = 1;
 }
 
+message WagonDetailRequest {
+  string inventory_number = 1;
+}
+
+message TrainRequest {
+  int32 train_id = 1;
+}
+
+message TrainWagonItem {
+  int32 position_in_train = 1;
+  string inventory_number = 2;
+}
+
+message TrainDetail {
+  int32 id = 1;
+  string number = 2;
+  string station_name = 3;
+  google.protobuf.Timestamp departure_time_utc = 4;
+  google.protobuf.Timestamp arrival_time_utc = 5;
+  int32 status = 6;
+  int32 wagon_count = 7;
+  repeated TrainWagonItem wagons = 8;
+}
+
 service WagonService {
   rpc GetWagons(PeriodRequest) returns (WagonList);
   rpc GetStations(Empty) returns (StationList);
+  rpc GetTrain(TrainRequest) returns (TrainDetail);
 }

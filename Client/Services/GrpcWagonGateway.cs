@@ -74,7 +74,10 @@ internal sealed class GrpcWagonGateway : IWagonGateway
             item.DepartureTimeLocal,
             timeZoneId,
             item.StationName,
-            item.EventType);
+            item.EventType,
+            item.HasTrainId && item.TrainId > 0 ? item.TrainId : null,
+            item.TrainNumber,
+            item.PositionInTrain);
     }
 
     public async Task<IReadOnlyList<Domain.StationInfo>> GetStationsAsync(CancellationToken cancellationToken)
@@ -87,5 +90,33 @@ internal sealed class GrpcWagonGateway : IWagonGateway
         return response.Items
             .Select(s => new Domain.StationInfo(s.Id, s.Name))
             .ToList();
+    }
+
+    public async Task<Domain.Train?> GetTrainAsync(int trainId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await _client
+                .GetTrainAsync(new TrainRequest { TrainId = trainId }, cancellationToken: cancellationToken)
+                .ResponseAsync
+                .ConfigureAwait(false);
+
+            var depUtc = response.DepartureTimeUtc?.ToDateTime() ?? DateTime.MinValue;
+            var arrUtc = response.ArrivalTimeUtc?.ToDateTime() ?? DateTime.MinValue;
+
+            return new Domain.Train(
+                response.Id,
+                response.Number,
+                response.StationName,
+                depUtc != DateTime.MinValue ? DateTime.SpecifyKind(depUtc, DateTimeKind.Utc) : DateTime.MinValue,
+                arrUtc != DateTime.MinValue ? DateTime.SpecifyKind(arrUtc, DateTimeKind.Utc) : DateTime.MinValue,
+                response.Status,
+                response.WagonCount,
+                response.Wagons.Select(w => new Domain.TrainWagon(w.PositionInTrain, w.InventoryNumber)).ToList());
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            return null;
+        }
     }
 }

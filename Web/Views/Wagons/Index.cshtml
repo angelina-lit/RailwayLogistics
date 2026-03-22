@@ -85,6 +85,7 @@
                         <th>EPC</th>
                         <th>Station</th>
                         <th>Event</th>
+                        <th>Train</th>
                         <th>Departure (UTC)</th>
                         <th>Departure (@Model.SearchCriteria.TimeZone)</th>
                         <th>Arrival (UTC)</th>
@@ -94,7 +95,17 @@
                 <tbody>
                     @foreach (var wagon in Model.Wagons)
                     {
-                        <tr>
+                        <tr class="wagon-row" style="cursor:pointer"
+                            data-epc="@wagon.Epc"
+                            data-station="@wagon.StationName"
+                            data-event="@wagon.EventType"
+                            data-dep-utc="@(wagon.DepartureTimeUtc != DateTime.MinValue ? wagon.DepartureTimeUtc.ToString("yyyy-MM-dd HH:mm:ss") : "")"
+                            data-dep-local="@(wagon.DepartureTimeLocal != DateTime.MinValue ? wagon.DepartureTimeLocal.ToString("yyyy-MM-dd HH:mm:ss") : "")"
+                            data-arr-utc="@(wagon.ArrivalTimeUtc.HasValue && wagon.ArrivalTimeUtc != DateTime.MinValue ? wagon.ArrivalTimeUtc.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")"
+                            data-arr-local="@(wagon.ArrivalTimeLocal.HasValue && wagon.ArrivalTimeLocal != DateTime.MinValue ? wagon.ArrivalTimeLocal.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")"
+                            data-train-id="@(wagon.TrainId?.ToString() ?? "")"
+                            data-train-number="@wagon.TrainNumber"
+                            data-position="@wagon.PositionInTrain">
                             <td><span class="badge-epc">@wagon.Epc</span></td>
                             <td><span class="badge-station">@wagon.StationName</span></td>
                             <td>
@@ -105,6 +116,18 @@
                                 else
                                 {
                                     <span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Arrived</span>
+                                }
+                            </td>
+                            <td>
+                                @if (wagon.TrainId.HasValue && wagon.TrainId > 0)
+                                {
+                                    <a href="#" class="badge-train" onclick="event.stopPropagation(); showTrain(@wagon.TrainId); return false;">
+                                        <i class="bi bi-train-front me-1"></i>@wagon.TrainNumber
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span style="opacity:0.4">—</span>
                                 }
                             </td>
                             <td>@(wagon.DepartureTimeUtc != DateTime.MinValue ? wagon.DepartureTimeUtc.ToString("yyyy-MM-dd HH:mm:ss") : "—")</td>
@@ -136,4 +159,137 @@ else if (!Model.HasSearched && !Model.HasError)
             <p>Select search filters and click <strong>Search</strong> to find wagons.</p>
         </div>
     </div>
+}
+
+<!-- Wagon Detail Modal -->
+<div class="modal fade" id="wagonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;">
+            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+                <h5 class="modal-title"><i class="bi bi-box-seam me-2"></i>Wagon Detail</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="wagonModalBody">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Train Detail Modal -->
+<div class="modal fade" id="trainModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;">
+            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+                <h5 class="modal-title"><i class="bi bi-train-front me-2"></i>Train Detail</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="trainModalBody">
+                <div class="text-center py-4"><div class="spinner-border text-light" role="status"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.querySelectorAll('.wagon-row').forEach(row => {
+        row.addEventListener('click', function () {
+            const d = this.dataset;
+            const fmt = v => v || '—';
+            let trainHtml = '<span style="opacity:0.4">Not assigned</span>';
+            if (d.trainId) {
+                trainHtml = `<a href="#" onclick="bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide(); showTrain(${d.trainId}); return false;" class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</a> &nbsp; Position: <strong>${d.position}</strong>`;
+            }
+            document.getElementById('wagonModalBody').innerHTML = `
+                <div class="mb-3">
+                    <div class="mb-2"><span style="opacity:0.6">EPC (Inventory Number)</span></div>
+                    <div style="font-size:1.3rem; font-weight:600; font-family:monospace;">${d.epc}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-6">
+                        <span style="opacity:0.6">Station</span><br/>
+                        <span class="badge-station">${d.station}</span>
+                    </div>
+                    <div class="col-6">
+                        <span style="opacity:0.6">Event</span><br/>
+                        <span class="${d.event === 'Departed' ? 'badge-departed' : 'badge-arrived'}">
+                            <i class="bi ${d.event === 'Departed' ? 'bi-box-arrow-right' : 'bi-box-arrow-in-right'} me-1"></i>${d.event}
+                        </span>
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-6">
+                        <span style="opacity:0.6">Departure (UTC)</span><br/><strong>${fmt(d.depUtc)}</strong>
+                    </div>
+                    <div class="col-6">
+                        <span style="opacity:0.6">Departure (Local)</span><br/><strong>${fmt(d.depLocal)}</strong>
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-6">
+                        <span style="opacity:0.6">Arrival (UTC)</span><br/><strong>${fmt(d.arrUtc)}</strong>
+                    </div>
+                    <div class="col-6">
+                        <span style="opacity:0.6">Arrival (Local)</span><br/><strong>${fmt(d.arrLocal)}</strong>
+                    </div>
+                </div>
+                <div>
+                    <span style="opacity:0.6">Train</span><br/>${trainHtml}
+                </div>
+            `;
+            new bootstrap.Modal(document.getElementById('wagonModal')).show();
+        });
+    });
+
+    function showTrain(trainId) {
+        const body = document.getElementById('trainModalBody');
+        body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-light" role="status"></div></div>';
+        new bootstrap.Modal(document.getElementById('trainModal')).show();
+
+        fetch('/Wagons/TrainDetail?id=' + trainId)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    body.innerHTML = `<div class="text-center py-4" style="opacity:0.6">${data.error}</div>`;
+                    return;
+                }
+                const depUtc = data.departureTimeUtc && !data.departureTimeUtc.startsWith('0001') ? new Date(data.departureTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
+                const arrUtc = data.arrivalTimeUtc && !data.arrivalTimeUtc.startsWith('0001') ? new Date(data.arrivalTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
+                let wagonRows = '';
+                (data.wagons || []).forEach(w => {
+                    wagonRows += `<tr><td class="text-center"><strong>${w.positionInTrain}</strong></td><td><span class="badge-epc">${w.inventoryNumber}</span></td></tr>`;
+                });
+                body.innerHTML = `
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <span style="opacity:0.6">Train Number</span><br/>
+                            <span style="font-size:1.2rem; font-weight:600;">${data.number}</span>
+                        </div>
+                        <div class="col-6">
+                            <span style="opacity:0.6">Station</span><br/>
+                            <span class="badge-station">${data.stationName}</span>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <span style="opacity:0.6">Departure (UTC)</span><br/><strong>${depUtc}</strong>
+                        </div>
+                        <div class="col-6">
+                            <span style="opacity:0.6">Arrival (UTC)</span><br/><strong>${arrUtc}</strong>
+                        </div>
+                    </div>
+                    <div class="mb-2"><span style="opacity:0.6">Wagons in train</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span></div>
+                    <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
+                        <table class="data-table" style="margin:0">
+                            <thead><tr><th style="width:80px">Pos</th><th>Wagon EPC</th></tr></thead>
+                            <tbody>${wagonRows}</tbody>
+                        </table>
+                    </div>
+                `;
+            })
+            .catch(err => {
+                body.innerHTML = `<div class="text-center py-4" style="color:#f87171">Error loading train: ${err.message}</div>`;
+            });
+    }
+</script>
 }

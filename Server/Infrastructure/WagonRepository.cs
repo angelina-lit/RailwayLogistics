@@ -41,9 +41,14 @@ SELECT e.""Number"" AS ""InventoryNumber"",
        (a.""ArrivalTime""  AT TIME ZONE @timeZone) AS ""ArrivalTimeLocal"",
        (a.""DepartureTime"" AT TIME ZONE @timeZone) AS ""DepartureTimeLocal"",
        a.""StationName"",
-       'Departed' AS ""EventType""
+       'Departed' AS ""EventType"",
+       tw.""TrainId"",
+       t.""Number"" AS ""TrainNumber"",
+       COALESCE(tw.""PositionInTrain"", 0) AS ""PositionInTrain""
 FROM with_arrival a
 JOIN ""Epc"" e ON e.""Id"" = a.""IdEpc""
+LEFT JOIN ""TrainWagon"" tw ON tw.""EpcId"" = a.""IdEpc""
+LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
 WHERE e.""Type"" = 1
   AND TRIM(e.""Number"") <> '00000000'
   AND a.""ArrivalTime"" IS NOT NULL
@@ -66,14 +71,32 @@ SELECT e.""Number"" AS ""InventoryNumber"",
        (a.""ArrivalTime"" AT TIME ZONE @timeZone) AS ""ArrivalTimeLocal"",
        NULL::timestamp     AS ""DepartureTimeLocal"",
        a.""StationName"",
-       'Arrived' AS ""EventType""
+       'Arrived' AS ""EventType"",
+       tw.""TrainId"",
+       t.""Number"" AS ""TrainNumber"",
+       COALESCE(tw.""PositionInTrain"", 0) AS ""PositionInTrain""
 FROM arrivals a
 JOIN ""Epc"" e ON e.""Id"" = a.""IdEpc""
+LEFT JOIN ""TrainWagon"" tw ON tw.""EpcId"" = a.""IdEpc""
+LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
 WHERE e.""Type"" = 1
   AND TRIM(e.""Number"") <> '00000000'
 ORDER BY a.""ArrivalTime"";";
 
     private const string StationsSql = @"SELECT ""Id"", ""Name"" FROM ""Station"" WHERE ""Type"" <> 0 ORDER BY ""Name"";";
+
+    private const string TrainSql = @"SELECT t.""Id"", t.""Number"", s.""Name"" AS ""StationName"",
+       t.""DepartureTimeUtc"", t.""ArrivalTimeUtc"", t.""Status"",
+       (SELECT COUNT(*)::int FROM ""TrainWagon"" tw WHERE tw.""TrainId"" = t.""Id"") AS ""WagonCount""
+FROM ""Train"" t
+JOIN ""Station"" s ON s.""Id"" = t.""StationId""
+WHERE t.""Id"" = @trainId;";
+
+    private const string TrainWagonsSql = @"SELECT tw.""PositionInTrain"", e.""Number"" AS ""InventoryNumber""
+FROM ""TrainWagon"" tw
+JOIN ""Epc"" e ON e.""Id"" = tw.""EpcId""
+WHERE tw.""TrainId"" = @trainId
+ORDER BY tw.""PositionInTrain"";";
 
     private readonly ILogger<WagonRepository> _logger;
     private readonly NpgsqlDataSource _dataSource;
@@ -124,7 +147,10 @@ ORDER BY a.""ArrivalTime"";";
                 row.ArrivalTimeLocal ?? DateTime.MinValue,
                 row.DepartureTimeLocal ?? DateTime.MinValue,
                 row.StationName,
-                row.EventType))
+                row.EventType,
+                row.TrainId,
+                row.TrainNumber ?? "",
+                row.PositionInTrain))
             .ToList();
 
         _logger.LogDebug("Query returned {Count} rows", result.Count);
@@ -143,6 +169,21 @@ ORDER BY a.""ArrivalTime"";";
         return rows.ToList();
     }
 
+    public async Task<TrainDto?> GetTrainAsync(int trainId, CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        var cmd = new CommandDefinition(TrainSql, new { trainId }, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        return await connection.QueryFirstOrDefaultAsync<TrainDto>(cmd);
+    }
+
+    public async Task<IReadOnlyList<TrainWagonDto>> GetTrainWagonsAsync(int trainId, CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        var cmd = new CommandDefinition(TrainWagonsSql, new { trainId }, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        var rows = await connection.QueryAsync<TrainWagonDto>(cmd);
+        return rows.ToList();
+    }
+
     private sealed record WagonRow(
         string InventoryNumber,
         DateTime? ArrivalTimeUtc,
@@ -150,5 +191,8 @@ ORDER BY a.""ArrivalTime"";";
         DateTime? ArrivalTimeLocal,
         DateTime? DepartureTimeLocal,
         string StationName,
-        string EventType);
+        string EventType,
+        int? TrainId,
+        string? TrainNumber,
+        int PositionInTrain);
 }

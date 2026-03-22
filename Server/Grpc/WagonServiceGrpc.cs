@@ -70,7 +70,10 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
                 ArrivalTimeLocal = w.ArrivalTimeLocal != DateTime.MinValue ? FormatLocal(w.ArrivalTimeLocal) : "",
                 DepartureTimeLocal = w.DepartureTimeLocal != DateTime.MinValue ? FormatLocal(w.DepartureTimeLocal) : "",
                 StationName = w.StationName,
-                EventType = w.EventType
+                EventType = w.EventType,
+                TrainId = w.TrainId ?? 0,
+                TrainNumber = w.TrainNumber,
+                PositionInTrain = w.PositionInTrain
             }));
 
             return response;
@@ -96,6 +99,36 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
             Name = s.Name
         }));
         return response;
+    }
+
+    public override async Task<TrainDetail> GetTrain(TrainRequest request, ServerCallContext context)
+    {
+        var train = await _repository.GetTrainAsync(request.TrainId, context.CancellationToken);
+        if (train == null)
+            throw new RpcException(new Status(StatusCode.NotFound, $"Train {request.TrainId} not found"));
+
+        var wagons = await _repository.GetTrainWagonsAsync(request.TrainId, context.CancellationToken);
+
+        var detail = new TrainDetail
+        {
+            Id = train.Id,
+            Number = train.Number,
+            StationName = train.StationName,
+            DepartureTimeUtc = train.DepartureTimeUtc.HasValue
+                ? Timestamp.FromDateTime(DateTime.SpecifyKind(train.DepartureTimeUtc.Value, DateTimeKind.Utc))
+                : Timestamp.FromDateTime(DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc)),
+            ArrivalTimeUtc = train.ArrivalTimeUtc.HasValue
+                ? Timestamp.FromDateTime(DateTime.SpecifyKind(train.ArrivalTimeUtc.Value, DateTimeKind.Utc))
+                : Timestamp.FromDateTime(DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc)),
+            Status = train.Status,
+            WagonCount = train.WagonCount
+        };
+        detail.Wagons.AddRange(wagons.Select(w => new TrainWagonItem
+        {
+            PositionInTrain = w.PositionInTrain,
+            InventoryNumber = w.InventoryNumber.Trim()
+        }));
+        return detail;
     }
 
     private static string FormatLocal(DateTime value)

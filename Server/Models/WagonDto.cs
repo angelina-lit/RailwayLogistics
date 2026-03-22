@@ -7,4 +7,7 @@ public sealed record WagonDto(
     DateTime ArrivalTimeLocal,
     DateTime DepartureTimeLocal,
     string StationName,
-    string EventType);
+    string EventType,
+    int? TrainId = null,
+    string TrainNumber = "",
+    int PositionInTrain = 0);

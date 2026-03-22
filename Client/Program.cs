@@ -49,6 +49,7 @@ builder.Services.AddScoped<IWagonGateway, GrpcWagonGateway>();
 builder.Services.AddScoped<IGetWagonsQuery, GetWagonsQuery>();
 builder.Services.AddSingleton<IEndpoint, GetWagonsEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetStationsEndpoint>();
+builder.Services.AddSingleton<IEndpoint, GetTrainEndpoint>();
 var app = builder.Build();
 
 app.UseSwagger();

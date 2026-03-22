@@ -12,7 +12,10 @@ public sealed record WagonResponse(
     string DepartureTimeLocal,
     string TimeZone,
     string StationName,
-    string EventType)
+    string EventType,
+    int? TrainId,
+    string TrainNumber,
+    int PositionInTrain)
 {
     public static WagonResponse FromDomain(Wagon wagon, string timeZoneDisplayName)
     {
@@ -31,6 +34,9 @@ public sealed record WagonResponse(
             departureLocal,
             timeZoneDisplayName,
             wagon.StationName,
-            wagon.EventType);
+            wagon.EventType,
+            wagon.TrainId,
+            wagon.TrainNumber,
+            wagon.PositionInTrain);
     }
 }
