@@ -22,6 +22,7 @@ public class WagonApiClient : IWagonApiClient
         DateTime start, 
         DateTime end, 
         string timeZone, 
+        int? stationId,
         CancellationToken cancellationToken = default)
     {
         try
@@ -29,6 +30,8 @@ public class WagonApiClient : IWagonApiClient
             var startStr = start.ToString("yyyy-MM-ddTHH:mm:ss");
             var endStr = end.ToString("yyyy-MM-ddTHH:mm:ss");
             var url = $"/api/wagons?start={startStr}&end={endStr}&tz={timeZone}";
+            if (stationId.HasValue)
+                url += $"&stationId={stationId.Value}";
 
             _logger.LogInformation("Calling API: {Url}", url);
 
@@ -62,7 +65,8 @@ public class WagonApiClient : IWagonApiClient
                 w.DepartureTimeUtc,
                 DateTime.TryParse(w.DepartureTimeLocal, out var depLocal) ? depLocal : w.DepartureTimeUtc,
                 w.ArrivalTimeUtc,
-                DateTime.TryParse(w.ArrivalTimeLocal, out var arrLocal) ? arrLocal : w.ArrivalTimeUtc
+                DateTime.TryParse(w.ArrivalTimeLocal, out var arrLocal) ? arrLocal : w.ArrivalTimeUtc,
+                w.StationName ?? string.Empty
             )).ToList();
 
             _logger.LogInformation("Successfully retrieved {Count} wagons", wagons.Count);
@@ -97,12 +101,34 @@ public class WagonApiClient : IWagonApiClient
         }
     }
 
+    public async Task<IReadOnlyList<StationOptionDto>> GetStationsAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await _httpClient.GetAsync("/api/stations", cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Failed to fetch stations: {StatusCode}", response.StatusCode);
+                return Array.Empty<StationOptionDto>();
+            }
+
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            return JsonSerializer.Deserialize<List<StationOptionDto>>(content, JsonOptions) ?? new List<StationOptionDto>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching stations");
+            return Array.Empty<StationOptionDto>();
+        }
+    }
+
     private record ApiWagon(
         string InventoryNumber,
         DateTime ArrivalTimeUtc,
         DateTime DepartureTimeUtc,
         string ArrivalTimeLocal,
         string DepartureTimeLocal,
-        string TimeZone
+        string TimeZone,
+        string? StationName
     );
 }

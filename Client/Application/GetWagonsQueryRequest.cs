@@ -5,4 +5,5 @@ namespace Client.Application;
 public sealed record GetWagonsQueryRequest(
     DateTime StartUtc,
     DateTime EndUtc,
-    string TimeZoneId);
+    string TimeZoneId,
+    int? StationId = null);

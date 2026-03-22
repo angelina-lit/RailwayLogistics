@@ -16,15 +16,18 @@ public class WagonsController : Controller
     }
 
     [HttpGet]
-    public IActionResult Index()
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
+        var stations = await LoadStationsAsync(cancellationToken);
+
         var viewModel = new WagonListViewModel
         {
             SearchCriteria = new WagonSearchViewModel
             {
                 StartDate = DateTime.UtcNow.AddDays(-7),
                 EndDate = DateTime.UtcNow,
-                TimeZone = "UTC"
+                TimeZone = "UTC",
+                AvailableStations = stations
             }
         };
 
@@ -34,8 +37,10 @@ public class WagonsController : Controller
     [HttpPost]
     public async Task<IActionResult> Search(WagonSearchViewModel searchModel, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Search called with StartDate={Start}, EndDate={End}, TimeZone={Tz}", 
-            searchModel.StartDate, searchModel.EndDate, searchModel.TimeZone);
+        _logger.LogInformation("Search called with StartDate={Start}, EndDate={End}, TimeZone={Tz}, StationId={StationId}", 
+            searchModel.StartDate, searchModel.EndDate, searchModel.TimeZone, searchModel.StationId);
+
+        searchModel.AvailableStations = await LoadStationsAsync(cancellationToken);
 
         if (!ModelState.IsValid)
         {
@@ -68,6 +73,7 @@ public class WagonsController : Controller
             searchModel.StartDate!.Value,
             searchModel.EndDate!.Value,
             searchModel.TimeZone,
+            searchModel.StationId,
             cancellationToken
         );
 
@@ -90,15 +96,23 @@ public class WagonsController : Controller
             DepartureTimeLocal = w.DepartureTimeLocal,
             ArrivalTimeUtc = w.ArrivalTimeUtc,
             ArrivalTimeLocal = w.ArrivalTimeLocal,
-            TimeZone = searchModel.TimeZone
+            TimeZone = searchModel.TimeZone,
+            StationName = w.StationName
         }).ToList();
 
         var viewModel = new WagonListViewModel
         {
             Wagons = wagons,
-            SearchCriteria = searchModel
+            SearchCriteria = searchModel,
+            HasSearched = true
         };
 
         return View("Index", viewModel);
+    }
+
+    private async Task<List<StationOption>> LoadStationsAsync(CancellationToken cancellationToken)
+    {
+        var stations = await _apiClient.GetStationsAsync(cancellationToken);
+        return stations.Select(s => new StationOption(s.Id, s.Name)).ToList();
     }
 }

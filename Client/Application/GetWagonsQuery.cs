@@ -28,7 +28,7 @@ internal sealed class GetWagonsQuery : IGetWagonsQuery
             request.TimeZoneId);
 
         return await _wagonGateway
-            .GetWagonsAsync(request.StartUtc, request.EndUtc, request.TimeZoneId, cancellationToken)
+            .GetWagonsAsync(request.StartUtc, request.EndUtc, request.TimeZoneId, request.StationId, cancellationToken)
             .ConfigureAwait(false);
     }
 }

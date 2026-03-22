@@ -12,5 +12,8 @@ public interface IWagonGateway
         DateTime startUtc,
         DateTime endUtc,
         string timeZoneId,
+        int? stationId,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<StationInfo>> GetDepartureStationsAsync(CancellationToken cancellationToken);
 }

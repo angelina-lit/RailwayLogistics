@@ -15,17 +15,19 @@ public sealed class WagonRepository : IWagonRepository
     private const string Sql = @"WITH departures AS (
   SELECT ee.""IdEpc"",
          ee.""Time""   AS ""DepartureTime"",
-         ee.""IdPath""
+         ee.""IdPath"",
+         REPLACE(k.""Name"", 'Парк', 'Станция') AS ""StationName""
   FROM ""EpcEvent"" ee
   JOIN ""Path"" p ON p.""Id"" = ee.""IdPath""
   JOIN ""Park"" k ON k.""Id"" = p.""IdPark""
   WHERE ee.""Type"" = 1
-    AND k.""Type""  = 3
+    AND (@stationId::int IS NULL OR k.""Id"" = @stationId)
     AND ee.""Time"" BETWEEN @startUtc AND @endUtc
 ),
 arrivals AS (
   SELECT d.""IdEpc"",
          d.""DepartureTime"",
+         d.""StationName"",
          (
            SELECT MAX(ee2.""Time"")
            FROM ""EpcEvent"" ee2
@@ -39,13 +41,16 @@ SELECT e.""Number"" AS ""InventoryNumber"",
        a.""ArrivalTime"" AS ""ArrivalTimeUtc"",
        a.""DepartureTime"" AS ""DepartureTimeUtc"",
        (a.""ArrivalTime"" AT TIME ZONE @timeZone) AS ""ArrivalTimeLocal"",
-       (a.""DepartureTime"" AT TIME ZONE @timeZone) AS ""DepartureTimeLocal""
+       (a.""DepartureTime"" AT TIME ZONE @timeZone) AS ""DepartureTimeLocal"",
+       a.""StationName""
 FROM arrivals a
 JOIN ""Epc"" e ON e.""Id"" = a.""IdEpc""
 WHERE e.""Type"" = 1
   AND TRIM(e.""Number"") <> '00000000'
   AND a.""ArrivalTime"" IS NOT NULL
 ORDER BY a.""DepartureTime"";";
+
+    private const string StationsSql = @"SELECT ""Id"", REPLACE(""Name"", 'Парк', 'Станция') AS ""Name"" FROM ""Park"" WHERE ""Type"" <> 0 ORDER BY ""Name"";";
 
     private readonly ILogger<WagonRepository> _logger;
     private readonly NpgsqlDataSource _dataSource;
@@ -60,11 +65,12 @@ ORDER BY a.""DepartureTime"";";
         DateTime startUtc,
         DateTime endUtc,
         string timeZoneId,
+        int? stationId,
         CancellationToken cancellationToken)
     {
         var command = new CommandDefinition(
             Sql,
-            new { startUtc, endUtc, timeZone = timeZoneId },
+            new { startUtc, endUtc, timeZone = timeZoneId, stationId = stationId ?? (object)DBNull.Value },
             commandType: CommandType.Text,
             cancellationToken: cancellationToken);
 
@@ -76,11 +82,24 @@ ORDER BY a.""DepartureTime"";";
                 DateTime.SpecifyKind(row.ArrivalTimeUtc, DateTimeKind.Utc),
                 DateTime.SpecifyKind(row.DepartureTimeUtc, DateTimeKind.Utc),
                 row.ArrivalTimeLocal,
-                row.DepartureTimeLocal))
+                row.DepartureTimeLocal,
+                row.StationName))
             .ToList();
 
         _logger.LogDebug("Query returned {Count} rows", result.Count);
         return result;
+    }
+
+    public async Task<IReadOnlyList<StationDto>> GetDepartureStationsAsync(CancellationToken cancellationToken)
+    {
+        var command = new CommandDefinition(
+            StationsSql,
+            commandType: CommandType.Text,
+            cancellationToken: cancellationToken);
+
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<StationDto>(command);
+        return rows.ToList();
     }
 
     private sealed record WagonRow(
@@ -88,5 +107,6 @@ ORDER BY a.""DepartureTime"";";
         DateTime ArrivalTimeUtc,
         DateTime DepartureTimeUtc,
         DateTime ArrivalTimeLocal,
-        DateTime DepartureTimeLocal);
+        DateTime DepartureTimeLocal,
+        string StationName);
 }

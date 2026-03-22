@@ -8,6 +8,7 @@ message PeriodRequest {
   google.protobuf.Timestamp start = 1; // UTC
   google.protobuf.Timestamp end   = 2; // UTC
   string time_zone = 3;
+  optional int32 station_id = 4;
 }
 
 message Wagon {
@@ -16,6 +17,18 @@ message Wagon {
   google.protobuf.Timestamp departure_time_utc = 3; // UTC
   string arrival_time_local = 4;
   string departure_time_local = 5;
+  string station_name = 6;
+}
+
+message Empty {}
+
+message StationItem {
+  int32 id = 1;
+  string name = 2;
+}
+
+message StationList {
+  repeated StationItem items = 1;
 }
 
 message WagonList {
@@ -24,4 +37,5 @@ message WagonList {
 
 service WagonService {
   rpc GetDepartedWagons(PeriodRequest) returns (WagonList);
+  rpc GetDepartureStations(Empty) returns (StationList);
 }

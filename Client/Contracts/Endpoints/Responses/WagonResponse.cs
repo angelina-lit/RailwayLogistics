@@ -10,7 +10,8 @@ public sealed record WagonResponse(
     DateTime DepartureTimeUtc,
     string ArrivalTimeLocal,
     string DepartureTimeLocal,
-    string TimeZone)
+    string TimeZone,
+    string StationName)
 {
     public static WagonResponse FromDomain(Wagon wagon, string timeZoneDisplayName)
     {
@@ -27,6 +28,7 @@ public sealed record WagonResponse(
             wagon.DepartureTimeUtc,
             arrivalLocal,
             departureLocal,
-            timeZoneDisplayName);
+            timeZoneDisplayName,
+            wagon.StationName);
     }
 }

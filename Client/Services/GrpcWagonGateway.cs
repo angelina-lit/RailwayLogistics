@@ -28,6 +28,7 @@ internal sealed class GrpcWagonGateway : IWagonGateway
         DateTime startUtc,
         DateTime endUtc,
         string timeZoneId,
+        int? stationId,
         CancellationToken cancellationToken)
     {
         var request = new PeriodRequest
@@ -37,11 +38,15 @@ internal sealed class GrpcWagonGateway : IWagonGateway
             TimeZone = timeZoneId
         };
 
+        if (stationId.HasValue)
+            request.StationId = stationId.Value;
+
         _logger.LogDebug(
-            "Requesting wagons from {Start} to {End} for time zone {TimeZone}",
+            "Requesting wagons from {Start} to {End} for time zone {TimeZone}, stationId={StationId}",
             request.Start,
             request.End,
-            timeZoneId);
+            timeZoneId,
+            stationId);
 
         var response = await _client
             .GetDepartedWagonsAsync(request, cancellationToken: cancellationToken)
@@ -66,6 +71,19 @@ internal sealed class GrpcWagonGateway : IWagonGateway
             DateTime.SpecifyKind(departureUtc, DateTimeKind.Utc),
             item.ArrivalTimeLocal,
             item.DepartureTimeLocal,
-            timeZoneId);
+            timeZoneId,
+            item.StationName);
+    }
+
+    public async Task<IReadOnlyList<Domain.StationInfo>> GetDepartureStationsAsync(CancellationToken cancellationToken)
+    {
+        var response = await _client
+            .GetDepartureStationsAsync(new Station.Empty(), cancellationToken: cancellationToken)
+            .ResponseAsync
+            .ConfigureAwait(false);
+
+        return response.Items
+            .Select(s => new Domain.StationInfo(s.Id, s.Name))
+            .ToList();
     }
 }

@@ -29,6 +29,7 @@ public sealed class GetDepartedWagonsUseCase : IGetDepartedWagonsUseCase
         DateTime startUtc,
         DateTime endUtc,
         string? timeZoneId,
+        int? stationId,
         CancellationToken cancellationToken)
     {
         var periodResult = _periodService.Normalize(startUtc, endUtc, timeZoneId);
@@ -40,15 +41,17 @@ public sealed class GetDepartedWagonsUseCase : IGetDepartedWagonsUseCase
         var period = periodResult.Value;
 
         _logger.LogInformation(
-            "Fetching departed wagons between {Start} and {End} (UTC) using time zone {TimeZone}",
+            "Fetching departed wagons between {Start} and {End} (UTC) using time zone {TimeZone}, stationId={StationId}",
             period.StartUtc,
             period.EndUtc,
-            period.TimeZoneId);
+            period.TimeZoneId,
+            stationId);
 
         var wagons = await _repository.GetDepartedAsync(
             period.StartUtc,
             period.EndUtc,
             period.TimeZoneId,
+            stationId,
             cancellationToken);
 
         _logger.LogInformation("Retrieved {Count} wagons for the requested period", wagons.Count);

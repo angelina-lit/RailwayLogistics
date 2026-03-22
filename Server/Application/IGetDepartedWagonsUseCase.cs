@@ -12,5 +12,6 @@ public interface IGetDepartedWagonsUseCase
         DateTime startUtc,
         DateTime endUtc,
         string? timeZoneId,
+        int? stationId,
         CancellationToken cancellationToken);
 }

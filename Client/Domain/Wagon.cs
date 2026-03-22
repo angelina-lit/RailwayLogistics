@@ -8,4 +8,5 @@ public sealed record Wagon(
     DateTime DepartureTimeUtc,
     string ArrivalTimeLocal,
     string DepartureTimeLocal,
-    string TimeZoneId);
+    string TimeZoneId,
+    string StationName);

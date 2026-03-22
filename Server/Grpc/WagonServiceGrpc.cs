@@ -7,6 +7,7 @@ using Grpc.Core;
 using Microsoft.Extensions.Logging;
 using Server.Application;
 using Server.Application.Common;
+using Server.Infrastructure;
 using Station;
 
 namespace Server.Grpc;
@@ -14,11 +15,13 @@ namespace Server.Grpc;
 public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
 {
     private readonly IGetDepartedWagonsUseCase _useCase;
+    private readonly IWagonRepository _repository;
     private readonly ILogger<WagonServiceGrpc> _logger;
 
-    public WagonServiceGrpc(IGetDepartedWagonsUseCase useCase, ILogger<WagonServiceGrpc> logger)
+    public WagonServiceGrpc(IGetDepartedWagonsUseCase useCase, IWagonRepository repository, ILogger<WagonServiceGrpc> logger)
     {
         _useCase = useCase;
+        _repository = repository;
         _logger = logger;
     }
 
@@ -26,10 +29,11 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
     {
         var startUtc = DateTime.SpecifyKind(request.Start.ToDateTime(), DateTimeKind.Utc);
         var endUtc = DateTime.SpecifyKind(request.End.ToDateTime(), DateTimeKind.Utc);
+        int? stationId = request.HasStationId ? request.StationId : null;
 
         try
         {
-            var result = await _useCase.ExecuteAsync(startUtc, endUtc, request.TimeZone, context.CancellationToken);
+            var result = await _useCase.ExecuteAsync(startUtc, endUtc, request.TimeZone, stationId, context.CancellationToken);
             if (result.IsFailure)
             {
                 var error = result.Error!;
@@ -60,7 +64,8 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
                 ArrivalTimeUtc = Timestamp.FromDateTime(w.ArrivalTimeUtc),
                 DepartureTimeUtc = Timestamp.FromDateTime(w.DepartureTimeUtc),
                 ArrivalTimeLocal = FormatLocal(w.ArrivalTimeLocal),
-                DepartureTimeLocal = FormatLocal(w.DepartureTimeLocal)
+                DepartureTimeLocal = FormatLocal(w.DepartureTimeLocal),
+                StationName = w.StationName
             }));
 
             return response;
@@ -74,6 +79,18 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
             _logger.LogError(ex, "Unexpected error while handling GetDepartedWagons request");
             throw new RpcException(new Status(StatusCode.Internal, "An unexpected error occurred."));
         }
+    }
+
+    public override async Task<StationList> GetDepartureStations(Station.Empty request, ServerCallContext context)
+    {
+        var stations = await _repository.GetDepartureStationsAsync(context.CancellationToken);
+        var response = new StationList();
+        response.Items.AddRange(stations.Select(s => new StationItem
+        {
+            Id = s.Id,
+            Name = s.Name
+        }));
+        return response;
     }
 
     private static string FormatLocal(DateTime value)

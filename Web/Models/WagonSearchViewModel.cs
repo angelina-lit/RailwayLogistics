@@ -16,6 +16,9 @@ public class WagonSearchViewModel
     [Display(Name = "Time Zone")]
     public string TimeZone { get; set; } = "UTC";
 
+    [Display(Name = "Departure Station")]
+    public int? StationId { get; set; }
+
     public List<TimeZoneOption> AvailableTimeZones { get; set; } = new()
     {
         new TimeZoneOption("UTC", "UTC"),
@@ -24,6 +27,10 @@ public class WagonSearchViewModel
         new TimeZoneOption("America/New_York", "New York (America/New_York)"),
         new TimeZoneOption("Asia/Tokyo", "Tokyo (Asia/Tokyo)")
     };
+
+    public List<StationOption> AvailableStations { get; set; } = new();
 }
 
 public record TimeZoneOption(string Value, string DisplayName);
+
+public record StationOption(int Id, string Name);

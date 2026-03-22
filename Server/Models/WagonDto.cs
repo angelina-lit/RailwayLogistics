@@ -5,4 +5,5 @@ public sealed record WagonDto(
     DateTime ArrivalTimeUtc,
     DateTime DepartureTimeUtc,
     DateTime ArrivalTimeLocal,
-    DateTime DepartureTimeLocal);
+    DateTime DepartureTimeLocal,
+    string StationName);
