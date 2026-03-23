@@ -386,4 +386,13 @@
     background: rgba(99, 102, 241, 0.1);
 }
 </style>
+
+@if (Model.HasError)
+{
+    <div class="position-fixed bottom-0 start-50 translate-middle-x mb-3" style="z-index: 1050; max-width: 600px; width: 90%;">
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@Model.ErrorMessage
+        </div>
+    </div>
+}
 }

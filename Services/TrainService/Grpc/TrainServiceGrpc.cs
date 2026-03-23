@@ -1,0 +1,141 @@
+using Google.Protobuf.WellKnownTypes;
+using Grpc.Core;
+using Microsoft.Extensions.Logging;
+using Station.Train;
+using TrainService.Infrastructure;
+
+namespace TrainService.Grpc;
+
+public class TrainServiceGrpc : Station.Train.TrainService.TrainServiceBase
+{
+    private readonly ITrainRepository _repository;
+    private readonly ILogger<TrainServiceGrpc> _logger;
+
+    public TrainServiceGrpc(ITrainRepository repository, ILogger<TrainServiceGrpc> logger)
+    {
+        _repository = repository;
+        _logger = logger;
+    }
+
+    public override async Task<TrainDetail> GetTrain(TrainRequest request, ServerCallContext context)
+    {
+        _logger.LogInformation("GetTrain called with TrainId={TrainId}", request.TrainId);
+
+        var train = await _repository.GetTrainAsync(request.TrainId, context.CancellationToken);
+        if (train == null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, $"Train {request.TrainId} not found"));
+        }
+
+        var wagons = await _repository.GetTrainWagonsAsync(request.TrainId, context.CancellationToken);
+
+        var response = new TrainDetail
+        {
+            Id = train.Id,
+            Number = train.Number,
+            StationName = train.StationName,
+            Status = train.Status,
+            WagonCount = train.WagonCount
+        };
+
+        if (train.DepartureTimeUtc.HasValue)
+        {
+            response.DepartureTimeUtc = Timestamp.FromDateTime(DateTime.SpecifyKind(train.DepartureTimeUtc.Value, DateTimeKind.Utc));
+        }
+
+        if (train.ArrivalTimeUtc.HasValue)
+        {
+            response.ArrivalTimeUtc = Timestamp.FromDateTime(DateTime.SpecifyKind(train.ArrivalTimeUtc.Value, DateTimeKind.Utc));
+        }
+
+        foreach (var wagon in wagons)
+        {
+            response.Wagons.Add(new TrainWagonItem
+            {
+                PositionInTrain = wagon.PositionInTrain,
+                InventoryNumber = wagon.InventoryNumber
+            });
+        }
+
+        return response;
+    }
+
+    public override async Task<TrainsResponse> GetTrains(TrainsRequest request, ServerCallContext context)
+    {
+        var startUtc = request.Start.ToDateTime();
+        var endUtc = request.End.ToDateTime();
+        var timeZone = request.TimeZone;
+        var stationId = request.HasStationId ? request.StationId : (int?)null;
+        var trainNumber = request.HasTrainNumber ? request.TrainNumber : null;
+        var status = request.Status;
+
+        _logger.LogInformation("GetTrains called with Start={Start}, End={End}, TimeZone={TimeZone}, StationId={StationId}, TrainNumber={TrainNumber}, Status={Status}",
+            startUtc, endUtc, timeZone, stationId, trainNumber, status);
+
+        var trains = await _repository.GetTrainsAsync(
+            startUtc,
+            endUtc,
+            timeZone,
+            stationId,
+            trainNumber,
+            status,
+            context.CancellationToken);
+
+        var response = new TrainsResponse();
+        foreach (var train in trains)
+        {
+            var item = new TrainItem
+            {
+                Id = train.Id,
+                Number = train.Number,
+                StationName = train.StationName,
+                Status = train.Status,
+                WagonCount = train.WagonCount
+            };
+
+            if (train.DepartureTimeUtc.HasValue)
+            {
+                item.DepartureTimeUtc = Timestamp.FromDateTime(DateTime.SpecifyKind(train.DepartureTimeUtc.Value, DateTimeKind.Utc));
+            }
+
+            if (train.ArrivalTimeUtc.HasValue)
+            {
+                item.ArrivalTimeUtc = Timestamp.FromDateTime(DateTime.SpecifyKind(train.ArrivalTimeUtc.Value, DateTimeKind.Utc));
+            }
+
+            if (train.DepartureTimeLocal.HasValue)
+            {
+                item.DepartureTimeLocal = train.DepartureTimeLocal.Value.ToString("yyyy-MM-dd HH:mm:ss");
+            }
+
+            if (train.ArrivalTimeLocal.HasValue)
+            {
+                item.ArrivalTimeLocal = train.ArrivalTimeLocal.Value.ToString("yyyy-MM-dd HH:mm:ss");
+            }
+
+            response.Trains.Add(item);
+        }
+
+        _logger.LogInformation("Returning {Count} trains", response.Trains.Count);
+        return response;
+    }
+
+    public override async Task<UniqueTrainsResponse> GetUniqueTrains(Station.Train.Empty request, ServerCallContext context)
+    {
+        _logger.LogInformation("GetUniqueTrains called");
+
+        var trains = await _repository.GetUniqueTrainsAsync(context.CancellationToken);
+
+        var response = new UniqueTrainsResponse();
+        foreach (var train in trains)
+        {
+            response.Trains.Add(new TrainOption
+            {
+                Id = train.Id,
+                Number = train.Number
+            });
+        }
+
+        return response;
+    }
+}

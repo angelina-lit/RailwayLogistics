@@ -72,4 +72,5 @@ public class TrainListViewModel
     public List<TrainViewModel> Trains { get; set; } = new();
     public bool HasSearched { get; set; }
     public string? ErrorMessage { get; set; }
+    public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 }

@@ -25,23 +25,31 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-builder.Services.AddOptions<ServerOptions>()
-    .Bind(builder.Configuration.GetSection(ServerOptions.SectionName))
-    .PostConfigure(options =>
-    {
-        options.Url ??= builder.Configuration["SERVER_URL"] ?? ServerOptions.DefaultUrl;
-    })
-    .Validate(
-        options => Uri.TryCreate(options.Url, UriKind.Absolute, out _),
-        "Server URL must be an absolute URI.");
-
-builder.Services.AddGrpcClient<WagonService.WagonServiceClient>((provider, options) =>
+// Configure gRPC clients for microservices
+builder.Services.AddGrpcClient<Station.Wagon.WagonService.WagonServiceClient>(options =>
 {
-    var serverOptions = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
-    options.Address = serverOptions.GetAddressOrDefault();
+    options.Address = new Uri("http://localhost:5001");
 }).ConfigureChannel(channel =>
 {
-    channel.MaxReceiveMessageSize = 64 * 1024 * 1024; // 64 MB
+    channel.MaxReceiveMessageSize = 64 * 1024 * 1024;
+    channel.MaxSendMessageSize = 64 * 1024 * 1024;
+});
+
+builder.Services.AddGrpcClient<Station.Train.TrainService.TrainServiceClient>(options =>
+{
+    options.Address = new Uri("http://localhost:5002");
+}).ConfigureChannel(channel =>
+{
+    channel.MaxReceiveMessageSize = 64 * 1024 * 1024;
+    channel.MaxSendMessageSize = 64 * 1024 * 1024;
+});
+
+builder.Services.AddGrpcClient<Station.Station.StationService.StationServiceClient>(options =>
+{
+    options.Address = new Uri("http://localhost:5003");
+}).ConfigureChannel(channel =>
+{
+    channel.MaxReceiveMessageSize = 64 * 1024 * 1024;
     channel.MaxSendMessageSize = 64 * 1024 * 1024;
 });
 

@@ -9,6 +9,12 @@
     <Protobuf Include="..\Proto\WagonService.proto"
               Link="Protos\WagonService.proto"
               GrpcServices="Client" />
+    <Protobuf Include="..\Proto\TrainService.proto"
+              Link="Protos\TrainService.proto"
+              GrpcServices="Client" />
+    <Protobuf Include="..\Proto\StationService.proto"
+              Link="Protos\StationService.proto"
+              GrpcServices="Client" />
   </ItemGroup>
 
   <ItemGroup>

@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Station;
+using Station.Train;
 
 namespace Api.Endpoints;
 
@@ -27,7 +27,7 @@ internal sealed class GetTrainsEndpoint : IEndpoint
         int? stationId,
         string? trainNumber,
         int status,
-        WagonService.WagonServiceClient grpcClient,
+        Station.Train.TrainService.TrainServiceClient grpcClient,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
@@ -35,7 +35,7 @@ internal sealed class GetTrainsEndpoint : IEndpoint
 
         try
         {
-            var request = new TrainsRequest
+            var request = new Station.Train.TrainsRequest
             {
                 Start = Timestamp.FromDateTime(DateTime.SpecifyKind(startDate, DateTimeKind.Utc)),
                 End = Timestamp.FromDateTime(DateTime.SpecifyKind(endDate, DateTimeKind.Utc)),
@@ -59,10 +59,10 @@ internal sealed class GetTrainsEndpoint : IEndpoint
                 id = t.Id,
                 number = t.Number,
                 stationName = t.StationName,
-                departureTimeUtc = t.DepartureTimeUtc.ToDateTime() == DateTime.MinValue ? (DateTime?)null : t.DepartureTimeUtc.ToDateTime(),
-                arrivalTimeUtc = t.ArrivalTimeUtc.ToDateTime() == DateTime.MinValue ? (DateTime?)null : t.ArrivalTimeUtc.ToDateTime(),
-                departureTimeLocal = !string.IsNullOrEmpty(t.DepartureTimeLocal) ? DateTime.Parse(t.DepartureTimeLocal) : (DateTime?)null,
-                arrivalTimeLocal = !string.IsNullOrEmpty(t.ArrivalTimeLocal) ? DateTime.Parse(t.ArrivalTimeLocal) : (DateTime?)null,
+                departureTimeUtc = t.DepartureTimeUtc != null ? t.DepartureTimeUtc.ToDateTime() : (DateTime?)null,
+                arrivalTimeUtc = t.ArrivalTimeUtc != null ? t.ArrivalTimeUtc.ToDateTime() : (DateTime?)null,
+                departureTimeLocal = !string.IsNullOrEmpty(t.DepartureTimeLocal) ? t.DepartureTimeLocal : null,
+                arrivalTimeLocal = !string.IsNullOrEmpty(t.ArrivalTimeLocal) ? t.ArrivalTimeLocal : null,
                 status = t.Status,
                 wagonCount = t.WagonCount
             }));

@@ -34,8 +34,8 @@ public class TrainDto
     public string StationName { get; set; } = string.Empty;
     public DateTime? DepartureTimeUtc { get; set; }
     public DateTime? ArrivalTimeUtc { get; set; }
-    public DateTime? DepartureTimeLocal { get; set; }
-    public DateTime? ArrivalTimeLocal { get; set; }
+    public string? DepartureTimeLocal { get; set; }
+    public string? ArrivalTimeLocal { get; set; }
     public int Status { get; set; }
     public int WagonCount { get; set; }
 }

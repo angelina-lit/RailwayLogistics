@@ -3,14 +3,6 @@
     ViewData["Title"] = "Вагоны";
 }
 
-@if (Model.HasError)
-{
-    <div class="alert-modern alert-danger mb-4 d-flex align-items-center gap-2">
-        <i class="bi bi-exclamation-octagon"></i>
-        <span>@Model.ErrorMessage</span>
-    </div>
-}
-
 <div class="glass-card mb-4">
     <div class="glass-card-header">
         <div class="icon-badge"><i class="bi bi-search text-white"></i></div>
@@ -421,4 +413,13 @@ else if (!Model.HasSearched && !Model.HasError)
             });
     }
 </script>
+
+@if (Model.HasError)
+{
+    <div class="position-fixed bottom-0 start-50 translate-middle-x mb-3" style="z-index: 1050; max-width: 600px; width: 90%;">
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@Model.ErrorMessage
+        </div>
+    </div>
+}
 }

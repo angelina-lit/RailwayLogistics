@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Station;
+using Station.Station;
 
 namespace Api.Endpoints;
 
@@ -24,7 +24,7 @@ internal sealed class GetStationDetailEndpoint : IEndpoint
         int stationId,
         string? start,
         string? end,
-        WagonService.WagonServiceClient grpcClient,
+        Station.Station.StationService.StationServiceClient grpcClient,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
@@ -32,7 +32,7 @@ internal sealed class GetStationDetailEndpoint : IEndpoint
 
         try
         {
-            var request = new StationDetailRequest { StationId = stationId };
+            var request = new Station.Station.StationDetailRequest { StationId = stationId };
 
             if (DateTime.TryParse(start, out var startDt))
                 request.Start = Timestamp.FromDateTime(DateTime.SpecifyKind(startDt, DateTimeKind.Utc));

@@ -3,8 +3,6 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.14.36603.0
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Server", "Server\Server.csproj", "{4B264AEA-E898-43D4-BAE0-9DD9625AC365}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Api", "Api\Api.csproj", "{0DAE7C6E-1953-44BE-B2FF-E7ECE56FA88E}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Proto", "Proto", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
@@ -12,6 +10,14 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Web", "Web", "{256F4E96-6A73-9ABE-786F-840C672A50F4}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Station.Web", "Web\Station.Web.csproj", "{C44055F5-DA0A-434C-B1EA-CFF9B98FF24A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Services", "Services", "{8E3F5D7A-9B2C-4F1E-A8D3-1C5E6F7B8A9D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WagonService", "Services\WagonService\WagonService.csproj", "{1A2B3C4D-5E6F-7A8B-9C0D-1E2F3A4B5C6D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrainService", "Services\TrainService\TrainService.csproj", "{2B3C4D5E-6F7A-8B9C-0D1E-2F3A4B5C6D7E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StationService", "Services\StationService\StationService.csproj", "{3C4D5E6F-7A8B-9C0D-1E2F-3A4B5C6D7E8F}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -23,18 +29,6 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Debug|x64.Build.0 = Debug|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Debug|x86.Build.0 = Debug|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Release|Any CPU.Build.0 = Release|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Release|x64.ActiveCfg = Release|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Release|x64.Build.0 = Release|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Release|x86.ActiveCfg = Release|Any CPU
-		{4B264AEA-E898-43D4-BAE0-9DD9625AC365}.Release|x86.Build.0 = Release|Any CPU
 		{0DAE7C6E-1953-44BE-B2FF-E7ECE56FA88E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{0DAE7C6E-1953-44BE-B2FF-E7ECE56FA88E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0DAE7C6E-1953-44BE-B2FF-E7ECE56FA88E}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -63,8 +57,25 @@ Global
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{1A2B3C4D-5E6F-7A8B-9C0D-1E2F3A4B5C6D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1A2B3C4D-5E6F-7A8B-9C0D-1E2F3A4B5C6D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1A2B3C4D-5E6F-7A8B-9C0D-1E2F3A4B5C6D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1A2B3C4D-5E6F-7A8B-9C0D-1E2F3A4B5C6D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2B3C4D5E-6F7A-8B9C-0D1E-2F3A4B5C6D7E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2B3C4D5E-6F7A-8B9C-0D1E-2F3A4B5C6D7E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2B3C4D5E-6F7A-8B9C-0D1E-2F3A4B5C6D7E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2B3C4D5E-6F7A-8B9C-0D1E-2F3A4B5C6D7E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3C4D5E6F-7A8B-9C0D-1E2F-3A4B5C6D7E8F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3C4D5E6F-7A8B-9C0D-1E2F-3A4B5C6D7E8F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3C4D5E6F-7A8B-9C0D-1E2F-3A4B5C6D7E8F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3C4D5E6F-7A8B-9C0D-1E2F-3A4B5C6D7E8F}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{C44055F5-DA0A-434C-B1EA-CFF9B98FF24A} = {256F4E96-6A73-9ABE-786F-840C672A50F4}
+		{1A2B3C4D-5E6F-7A8B-9C0D-1E2F3A4B5C6D} = {8E3F5D7A-9B2C-4F1E-A8D3-1C5E6F7B8A9D}
+		{2B3C4D5E-6F7A-8B9C-0D1E-2F3A4B5C6D7E} = {8E3F5D7A-9B2C-4F1E-A8D3-1C5E6F7B8A9D}
+		{3C4D5E6F-7A8B-9C0D-1E2F-3A4B5C6D7E8F} = {8E3F5D7A-9B2C-4F1E-A8D3-1C5E6F7B8A9D}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {271F5195-7515-4947-A8B4-53B875D1C22D}

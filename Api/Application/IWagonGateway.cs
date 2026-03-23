@@ -16,8 +16,4 @@ public interface IWagonGateway
         int direction,
         CancellationToken cancellationToken,
         int? trainId = null);
-
-    Task<IReadOnlyList<StationInfo>> GetStationsAsync(CancellationToken cancellationToken);
-
-    Task<Train?> GetTrainAsync(int trainId, CancellationToken cancellationToken);
 }

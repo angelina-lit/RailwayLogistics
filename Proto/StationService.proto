@@ -1,0 +1,45 @@
+syntax = "proto3";
+package station.station;
+option csharp_namespace = "Station.Station";
+
+import "google/protobuf/timestamp.proto";
+
+message Empty {}
+
+message StationItem {
+  int32 id = 1;
+  string name = 2;
+}
+
+message StationList {
+  repeated StationItem items = 1;
+}
+
+message StationDetailRequest {
+  int32 station_id = 1;
+  optional google.protobuf.Timestamp start = 2;
+  optional google.protobuf.Timestamp end = 3;
+}
+
+message StationDetailResponse {
+  int32 id = 1;
+  string name = 2;
+  int32 total_departures = 3;
+  int32 total_arrivals = 4;
+  int32 total_trains = 5;
+  int32 total_wagons = 6;
+  repeated DailyStats daily_stats = 7;
+}
+
+message DailyStats {
+  string date = 1;
+  int32 departures = 2;
+  int32 arrivals = 3;
+  repeated int32 train_ids = 4;
+  repeated string wagon_ids = 5;
+}
+
+service StationService {
+  rpc GetStations(Empty) returns (StationList);
+  rpc GetStationDetail(StationDetailRequest) returns (StationDetailResponse);
+}

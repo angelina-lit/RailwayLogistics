@@ -7,18 +7,17 @@ using Api.Application;
 using Api.Domain;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.Logging;
-using Station;
-using PeriodResponseItem = Station.Wagon;
+using Station.Wagon;
 using DomainWagon = Api.Domain.Wagon;
 
 namespace Api.Services;
 
 internal sealed class GrpcWagonGateway : IWagonGateway
 {
-    private readonly WagonService.WagonServiceClient _client;
+    private readonly Station.Wagon.WagonService.WagonServiceClient _client;
     private readonly ILogger<GrpcWagonGateway> _logger;
 
-    public GrpcWagonGateway(WagonService.WagonServiceClient client, ILogger<GrpcWagonGateway> logger)
+    public GrpcWagonGateway(Station.Wagon.WagonService.WagonServiceClient client, ILogger<GrpcWagonGateway> logger)
     {
         _client = client;
         _logger = logger;
@@ -33,7 +32,7 @@ internal sealed class GrpcWagonGateway : IWagonGateway
         CancellationToken cancellationToken,
         int? trainId = null)
     {
-        var request = new PeriodRequest
+        var request = new Station.Wagon.PeriodRequest
         {
             Start = Timestamp.FromDateTime(DateTime.SpecifyKind(startUtc, DateTimeKind.Utc)),
             End = Timestamp.FromDateTime(DateTime.SpecifyKind(endUtc, DateTimeKind.Utc)),
@@ -66,7 +65,7 @@ internal sealed class GrpcWagonGateway : IWagonGateway
             .ToList();
     }
 
-    private static DomainWagon MapToDomain(PeriodResponseItem item, string timeZoneId)
+    private static DomainWagon MapToDomain(Station.Wagon.Wagon item, string timeZoneId)
     {
         var arrivalUtc = item.ArrivalTimeUtc?.ToDateTime() ?? DateTime.MinValue;
         var departureUtc = item.DepartureTimeUtc?.ToDateTime() ?? DateTime.MinValue;
@@ -83,45 +82,5 @@ internal sealed class GrpcWagonGateway : IWagonGateway
             item.HasTrainId && item.TrainId > 0 ? item.TrainId : null,
             item.TrainNumber,
             item.PositionInTrain);
-    }
-
-    public async Task<IReadOnlyList<Domain.StationInfo>> GetStationsAsync(CancellationToken cancellationToken)
-    {
-        var response = await _client
-            .GetStationsAsync(new Station.Empty(), cancellationToken: cancellationToken)
-            .ResponseAsync
-            .ConfigureAwait(false);
-
-        return response.Items
-            .Select(s => new Domain.StationInfo(s.Id, s.Name))
-            .ToList();
-    }
-
-    public async Task<Domain.Train?> GetTrainAsync(int trainId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var response = await _client
-                .GetTrainAsync(new TrainRequest { TrainId = trainId }, cancellationToken: cancellationToken)
-                .ResponseAsync
-                .ConfigureAwait(false);
-
-            var depUtc = response.DepartureTimeUtc?.ToDateTime() ?? DateTime.MinValue;
-            var arrUtc = response.ArrivalTimeUtc?.ToDateTime() ?? DateTime.MinValue;
-
-            return new Domain.Train(
-                response.Id,
-                response.Number,
-                response.StationName,
-                depUtc != DateTime.MinValue ? DateTime.SpecifyKind(depUtc, DateTimeKind.Utc) : DateTime.MinValue,
-                arrUtc != DateTime.MinValue ? DateTime.SpecifyKind(arrUtc, DateTimeKind.Utc) : DateTime.MinValue,
-                response.Status,
-                response.WagonCount,
-                response.Wagons.Select(w => new Domain.TrainWagon(w.PositionInTrain, w.InventoryNumber)).ToList());
-        }
-        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-        {
-            return null;
-        }
     }
 }

@@ -1,0 +1,84 @@
+using Google.Protobuf.WellKnownTypes;
+using Grpc.Core;
+using Microsoft.Extensions.Logging;
+using Station.Wagon;
+using WagonService.Infrastructure;
+
+namespace WagonService.Grpc;
+
+public class WagonServiceGrpc : Station.Wagon.WagonService.WagonServiceBase
+{
+    private readonly IWagonRepository _repository;
+    private readonly ILogger<WagonServiceGrpc> _logger;
+
+    public WagonServiceGrpc(IWagonRepository repository, ILogger<WagonServiceGrpc> logger)
+    {
+        _repository = repository;
+        _logger = logger;
+    }
+
+    public override async Task<WagonList> GetWagons(PeriodRequest request, ServerCallContext context)
+    {
+        var startUtc = request.Start.ToDateTime();
+        var endUtc = request.End.ToDateTime();
+        var timeZone = request.TimeZone;
+        var stationId = request.HasStationId ? request.StationId : (int?)null;
+        var trainId = request.HasTrainId ? request.TrainId : (int?)null;
+        var direction = request.Direction;
+
+        _logger.LogInformation("GetWagons called with Start={Start}, End={End}, TimeZone={TimeZone}, StationId={StationId}, Direction={Direction}, TrainId={TrainId}",
+            startUtc, endUtc, timeZone, stationId, direction, trainId);
+
+        var wagons = await _repository.GetWagonsAsync(
+            startUtc,
+            endUtc,
+            timeZone,
+            stationId,
+            direction,
+            context.CancellationToken,
+            trainId);
+
+        var response = new WagonList();
+        foreach (var wagon in wagons)
+        {
+            var item = new Station.Wagon.Wagon
+            {
+                InventoryNumber = wagon.InventoryNumber,
+                StationName = wagon.StationName,
+                EventType = wagon.EventType,
+                TrainNumber = wagon.TrainNumber,
+                PositionInTrain = wagon.PositionInTrain
+            };
+
+            if (wagon.ArrivalTimeUtc != DateTime.MinValue)
+            {
+                item.ArrivalTimeUtc = Timestamp.FromDateTime(DateTime.SpecifyKind(wagon.ArrivalTimeUtc, DateTimeKind.Utc));
+            }
+
+            if (wagon.DepartureTimeUtc != DateTime.MinValue)
+            {
+                item.DepartureTimeUtc = Timestamp.FromDateTime(DateTime.SpecifyKind(wagon.DepartureTimeUtc, DateTimeKind.Utc));
+            }
+
+            if (wagon.ArrivalTimeLocal != DateTime.MinValue)
+            {
+                item.ArrivalTimeLocal = wagon.ArrivalTimeLocal.ToString("yyyy-MM-dd HH:mm:ss");
+            }
+
+            if (wagon.DepartureTimeLocal != DateTime.MinValue)
+            {
+                item.DepartureTimeLocal = wagon.DepartureTimeLocal.ToString("yyyy-MM-dd HH:mm:ss");
+            }
+
+            if (wagon.TrainId.HasValue)
+            {
+                item.TrainId = wagon.TrainId.Value;
+            }
+
+            response.Items.Add(item);
+        }
+
+        _logger.LogInformation("Returning {Count} wagons", response.Items.Count);
+        return response;
+    }
+}
