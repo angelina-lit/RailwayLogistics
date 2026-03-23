@@ -1,6 +1,6 @@
 using System;
 
-namespace Client.Application;
+namespace Api.Application;
 
 public sealed record GetWagonsQueryRequest(
     DateTime StartUtc,

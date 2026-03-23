@@ -13,12 +13,14 @@
         <form asp-controller="Trains" asp-action="Search" method="post">
             <div class="row g-2 align-items-end">
                 <div class="col-lg col-md-6 col-sm-6">
-                    <label for="StartDate" class="form-label">Начало</label>
-                    <input type="datetime-local" asp-for="SearchCriteria.StartDate" class="form-control" />
+                    <label for="StartDate" class="form-label">Начало периода</label>
+                    <input name="StartDate" id="StartDate" type="datetime-local" class="form-control"
+                           value="@Model.SearchCriteria.StartDate?.ToString("yyyy-MM-ddTHH:mm")" />
                 </div>
                 <div class="col-lg col-md-6 col-sm-6">
-                    <label for="EndDate" class="form-label">Конец</label>
-                    <input type="datetime-local" asp-for="SearchCriteria.EndDate" class="form-control" />
+                    <label for="EndDate" class="form-label">Конец периода</label>
+                    <input name="EndDate" id="EndDate" type="datetime-local" class="form-control"
+                           value="@Model.SearchCriteria.EndDate?.ToString("yyyy-MM-ddTHH:mm")" />
                 </div>
                 <div class="col-lg col-md-4 col-sm-6">
                     <label for="TimeZone" class="form-label">Часовой пояс</label>
@@ -40,7 +42,16 @@
                     </select>
                 </div>
                 <div class="col-lg col-md-4 col-sm-6">
-                    <label for="TrainNumber" class="form-label">Номер поезда</label>
+                    <label for="Status" class="form-label">Статус</label>
+                    <select name="Status" id="Status" class="form-select">
+                        @foreach (var status in Model.SearchCriteria.AvailableStatuses)
+                        {
+                            <option value="@status.Value" selected="@(Model.SearchCriteria.Status == status.Value)">@status.DisplayName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-lg col-md-4 col-sm-6">
+                    <label for="TrainNumber" class="form-label">Поезд</label>
                     <select name="TrainNumber" id="TrainNumber" class="form-select">
                         <option value="">Все поезда</option>
                         @* Добавляем основные поезда напрямую в HTML чтобы избежать мелькания *@
@@ -56,15 +67,6 @@
                     </select>
                     @* Сохраняем значение для восстановления в JavaScript *@
                     <input type="hidden" id="SelectedTrainNumber" value="@(Model.SearchCriteria.TrainNumber ?? "")" />
-                </div>
-                <div class="col-lg col-md-4 col-sm-6">
-                    <label for="Status" class="form-label">Статус</label>
-                    <select name="Status" id="Status" class="form-select">
-                        @foreach (var status in Model.SearchCriteria.AvailableStatuses)
-                        {
-                            <option value="@status.Value" selected="@(Model.SearchCriteria.Status == status.Value)">@status.DisplayName</option>
-                        }
-                    </select>
                 </div>
                 <div class="col-lg-auto col-md-4 col-sm-12">
                     <button type="submit" class="btn btn-accent w-100" style="min-width: 100px;">
@@ -136,7 +138,7 @@
                                 <td>
                                     @if (train.DepartureTimeLocal.HasValue)
                                     {
-                                        <span>@train.DepartureTimeLocal.Value.ToString("dd.MM HH:mm")</span>
+                                        <span>@train.DepartureTimeLocal.Value.ToString("dd.MM.yyyy HH:mm")</span>
                                     }
                                     else
                                     {
@@ -146,7 +148,7 @@
                                 <td>
                                     @if (train.ArrivalTimeLocal.HasValue)
                                     {
-                                        <span>@train.ArrivalTimeLocal.Value.ToString("dd.MM HH:mm")</span>
+                                        <span>@train.ArrivalTimeLocal.Value.ToString("dd.MM.yyyy HH:mm")</span>
                                     }
                                     else
                                     {

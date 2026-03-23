@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Client.Domain;
+namespace Api.Domain;
 
 public sealed record Train(
     int Id,

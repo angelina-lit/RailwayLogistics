@@ -1,8 +1,8 @@
 using System;
 using System.Globalization;
-using Client.Domain;
+using Api.Domain;
 
-namespace Client.Contracts.Endpoints.Responses;
+namespace Api.Contracts.Endpoints.Responses;
 
 public sealed record WagonResponse(
     string InventoryNumber,

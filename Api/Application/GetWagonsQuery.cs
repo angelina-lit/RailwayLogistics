@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Client.Domain;
+using Api.Domain;
 using Microsoft.Extensions.Logging;
 
-namespace Client.Application;
+namespace Api.Application;
 
 internal sealed class GetWagonsQuery : IGetWagonsQuery
 {

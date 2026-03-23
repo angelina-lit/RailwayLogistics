@@ -1,4 +1,4 @@
-using Client.Application;
+using Api.Application;
 using Grpc.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
 using Station;
 
-namespace Client.Endpoints;
+namespace Api.Endpoints;
 
 internal sealed class GetUniqueTrainsEndpoint : IEndpoint
 {

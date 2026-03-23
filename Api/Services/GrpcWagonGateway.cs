@@ -3,15 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Client.Application;
-using Client.Domain;
+using Api.Application;
+using Api.Domain;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.Logging;
 using Station;
 using PeriodResponseItem = Station.Wagon;
-using DomainWagon = Client.Domain.Wagon;
+using DomainWagon = Api.Domain.Wagon;
 
-namespace Client.Services;
+namespace Api.Services;
 
 internal sealed class GrpcWagonGateway : IWagonGateway
 {

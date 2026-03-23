@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Routing;
 
-namespace Client.Endpoints;
+namespace Api.Endpoints;
 
 internal interface IEndpoint
 {

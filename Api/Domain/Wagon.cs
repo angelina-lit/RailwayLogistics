@@ -1,6 +1,6 @@
 using System;
 
-namespace Client.Domain;
+namespace Api.Domain;
 
 public sealed record Wagon(
     string InventoryNumber,

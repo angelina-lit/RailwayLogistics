@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Client.Application;
+using Api.Application;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Microsoft.AspNetCore.Builder;
@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
 using Station;
 
-namespace Client.Endpoints;
+namespace Api.Endpoints;
 
 internal sealed class GetStationDetailEndpoint : IEndpoint
 {

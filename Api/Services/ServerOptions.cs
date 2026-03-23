@@ -1,6 +1,6 @@
 using System;
 
-namespace Client.Services;
+namespace Api.Services;
 
 public sealed class ServerOptions
 {

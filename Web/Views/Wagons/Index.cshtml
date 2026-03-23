@@ -146,8 +146,8 @@
                                     <span style="opacity:0.4">—</span>
                                 }
                             </td>
-                            <td>@(wagon.DepartureTimeLocal != DateTime.MinValue ? wagon.DepartureTimeLocal.ToString("dd.MM HH:mm") : "—")</td>
-                            <td>@(wagon.ArrivalTimeLocal.HasValue && wagon.ArrivalTimeLocal != DateTime.MinValue ? wagon.ArrivalTimeLocal.Value.ToString("dd.MM HH:mm") : "—")</td>
+                            <td>@(wagon.DepartureTimeLocal != DateTime.MinValue ? wagon.DepartureTimeLocal.ToString("dd.MM.yyyy HH:mm") : "—")</td>
+                            <td>@(wagon.ArrivalTimeLocal.HasValue && wagon.ArrivalTimeLocal != DateTime.MinValue ? wagon.ArrivalTimeLocal.Value.ToString("dd.MM.yyyy HH:mm") : "—")</td>
                         </tr>
                     }
                 </tbody>

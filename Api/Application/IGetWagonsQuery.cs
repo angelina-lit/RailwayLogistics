@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Client.Domain;
+using Api.Domain;
 
-namespace Client.Application;
+namespace Api.Application;
 
 public interface IGetWagonsQuery
 {

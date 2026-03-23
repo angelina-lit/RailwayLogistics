@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Client.Application;
-using Client.Contracts.Endpoints.Responses;
+using Api.Application;
+using Api.Contracts.Endpoints.Responses;
 using Grpc.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
 using TimeZoneConverter;
 
-namespace Client.Endpoints;
+namespace Api.Endpoints;
 
 internal sealed class GetWagonsEndpoint : IEndpoint
 {
