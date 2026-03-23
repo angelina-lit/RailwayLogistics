@@ -25,8 +25,8 @@ public class WagonsController : Controller
         {
             SearchCriteria = new WagonSearchViewModel
             {
-                StartDate = new DateTime(2024, 3, 1),
-                EndDate = new DateTime(2024, 3, 2),
+                StartDate = null,
+                EndDate = null,
                 TimeZone = "UTC",
                 AvailableStations = stations,
                 AvailableTrains = trains
@@ -39,42 +39,36 @@ public class WagonsController : Controller
     [HttpPost]
     public async Task<IActionResult> Search(WagonSearchViewModel searchModel, CancellationToken cancellationToken)
     {
+        // Конвертируем default DateTime в null (пустые поля datetime-local приходят как default DateTime)
+        if (searchModel.StartDate.HasValue && searchModel.StartDate.Value == default(DateTime))
+            searchModel.StartDate = null;
+        if (searchModel.EndDate.HasValue && searchModel.EndDate.Value == default(DateTime))
+            searchModel.EndDate = null;
+
         _logger.LogInformation("Search called with StartDate={Start}, EndDate={End}, TimeZone={Tz}, StationId={StationId}, Direction={Direction}, TrainFilter={TrainFilter}", 
             searchModel.StartDate, searchModel.EndDate, searchModel.TimeZone, searchModel.StationId, searchModel.Direction, searchModel.TrainFilter);
 
         searchModel.AvailableStations = await LoadStationsAsync(cancellationToken);
         searchModel.AvailableTrains = await LoadTrainsAsync(cancellationToken);
 
-        if (!ModelState.IsValid)
+        if (searchModel.StartDate.HasValue && searchModel.EndDate.HasValue && searchModel.StartDate.Value > searchModel.EndDate.Value)
         {
-            foreach (var error in ModelState)
-            {
-                _logger.LogWarning("ModelState error for {Key}: {Errors}", 
-                    error.Key, string.Join(", ", error.Value?.Errors.Select(e => e.ErrorMessage) ?? Array.Empty<string>()));
-            }
-            
+            ModelState.AddModelError("", "Дата окончания должна быть позже даты начала");
             var errorViewModel = new WagonListViewModel
             {
                 SearchCriteria = searchModel,
-                ErrorMessage = "Please correct the validation errors"
+                ErrorMessage = "Дата окончания должна быть позже даты начала"
             };
             return View("Index", errorViewModel);
         }
 
-        if (searchModel.StartDate >= searchModel.EndDate)
-        {
-            ModelState.AddModelError("", "End date must be after start date");
-            var errorViewModel = new WagonListViewModel
-            {
-                SearchCriteria = searchModel,
-                ErrorMessage = "End date must be after start date"
-            };
-            return View("Index", errorViewModel);
-        }
+        // Если даты не заданы, используем широкий диапазон (за все время)
+        var startDate = searchModel.StartDate ?? new DateTime(2000, 1, 1);
+        var endDate = searchModel.EndDate ?? new DateTime(2099, 12, 31);
 
         var response = await _apiClient.GetWagonsAsync(
-            searchModel.StartDate!.Value,
-            searchModel.EndDate!.Value,
+            startDate,
+            endDate,
             searchModel.TimeZone,
             searchModel.StationId,
             searchModel.Direction,

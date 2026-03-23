@@ -51,6 +51,8 @@ builder.Services.AddSingleton<IEndpoint, GetWagonsEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetStationsEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetTrainEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetStationDetailEndpoint>();
+builder.Services.AddSingleton<IEndpoint, GetTrainsEndpoint>();
+builder.Services.AddSingleton<IEndpoint, GetUniqueTrainsEndpoint>();
 var app = builder.Build();
 
 app.UseSwagger();

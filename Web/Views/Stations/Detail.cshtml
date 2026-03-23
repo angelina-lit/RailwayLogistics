@@ -27,7 +27,7 @@
     <div class="col-lg-3 col-md-6">
         <div class="glass-card">
             <div class="glass-card-body text-center">
-                <div style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #fbbf24, #f59e0b); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalDepartures</div>
+                <div id="totalDepartures" style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #fbbf24, #f59e0b); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalDepartures</div>
                 <div style="font-size:0.85rem; opacity:0.6; margin-top:0.25rem;"><i class="bi bi-box-arrow-right me-1"></i>Отправлений</div>
             </div>
         </div>
@@ -35,7 +35,7 @@
     <div class="col-lg-3 col-md-6">
         <div class="glass-card">
             <div class="glass-card-body text-center">
-                <div style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #4ade80, #22c55e); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalArrivals</div>
+                <div id="totalArrivals" style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #4ade80, #22c55e); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalArrivals</div>
                 <div style="font-size:0.85rem; opacity:0.6; margin-top:0.25rem;"><i class="bi bi-box-arrow-in-right me-1"></i>Прибытий</div>
             </div>
         </div>
@@ -43,7 +43,7 @@
     <div class="col-lg-3 col-md-6">
         <div class="glass-card">
             <div class="glass-card-body text-center">
-                <div style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #818cf8, #6366f1); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalTrains</div>
+                <div id="totalTrains" style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #818cf8, #6366f1); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalTrains</div>
                 <div style="font-size:0.85rem; opacity:0.6; margin-top:0.25rem;"><i class="bi bi-train-front me-1"></i>Поездов</div>
             </div>
         </div>
@@ -51,7 +51,7 @@
     <div class="col-lg-3 col-md-6">
         <div class="glass-card">
             <div class="glass-card-body text-center">
-                <div style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #f472b6, #ec4899); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalWagons</div>
+                <div id="totalWagons" style="font-size:2.2rem; font-weight:700; background:linear-gradient(135deg, #f472b6, #ec4899); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">@Model.TotalWagons</div>
                 <div style="font-size:0.85rem; opacity:0.6; margin-top:0.25rem;"><i class="bi bi-box-seam me-1"></i>Уникальных вагонов</div>
             </div>
         </div>
@@ -182,8 +182,37 @@
                 const ds = data.dailyStats || [];
                 const depSum = ds.reduce((a, d) => a + d.departures, 0);
                 const arrSum = ds.reduce((a, d) => a + d.arrivals, 0);
+                
+                // Обновляем карточки показателей
+                updateSummaryCards(data, depSum, arrSum);
+                
+                // Обновляем графики
                 renderCharts(ds, depSum, arrSum);
             });
+    }
+
+    function updateSummaryCards(data, totalDep, totalArr) {
+        // Обновляем карточки с данными за выбранный период
+        document.getElementById('totalDepartures').textContent = totalDep.toLocaleString();
+        document.getElementById('totalArrivals').textContent = totalArr.toLocaleString();
+        
+        // Считаем уникальные поезда и вагоны за период
+        const uniqueTrains = new Set();
+        const uniqueWagons = new Set();
+        
+        if (data.dailyStats) {
+            data.dailyStats.forEach(day => {
+                if (day.trainIds) {
+                    day.trainIds.forEach(id => uniqueTrains.add(id));
+                }
+                if (day.wagonIds) {
+                    day.wagonIds.forEach(id => uniqueWagons.add(id));
+                }
+            });
+        }
+        
+        document.getElementById('totalTrains').textContent = uniqueTrains.size.toLocaleString();
+        document.getElementById('totalWagons').textContent = uniqueWagons.size.toLocaleString();
     }
 
     function renderCharts(dailyStats, totalDep, totalArr) {

@@ -56,7 +56,9 @@ internal sealed class GetStationDetailEndpoint : IEndpoint
                 {
                     date = ds.Date,
                     departures = ds.Departures,
-                    arrivals = ds.Arrivals
+                    arrivals = ds.Arrivals,
+                    trainIds = ds.TrainIds.ToList(),
+                    wagonIds = ds.WagonIds.ToList()
                 })
             });
         }

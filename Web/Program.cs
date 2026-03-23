@@ -18,6 +18,15 @@ builder.Services.AddHttpClient<IWagonApiClient, WagonApiClient>((serviceProvider
     client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
 });
 
+builder.Services.AddHttpClient<ITrainApiClient, TrainApiClient>((serviceProvider, client) =>
+{
+    var options = serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ApiClientOptions>>().Value;
+    
+    var baseUrl = builder.Configuration["API_BASE_URL"] ?? options.BaseUrl;
+    client.BaseAddress = new Uri(baseUrl);
+    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+});
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
@@ -35,7 +44,7 @@ app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Wagons}/{action=Index}/{id?}")
+    pattern: "{controller=Trains}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 app.Run();

@@ -1,0 +1,387 @@
+@model Station.Web.Models.TrainListViewModel
+@{
+    ViewData["Title"] = "Поиск поездов";
+}
+
+<!-- Форма поиска -->
+<div class="glass-card mb-4">
+    <div class="glass-card-header">
+        <div class="icon-badge"><i class="bi bi-search text-white"></i></div>
+        <h5>Поиск поездов</h5>
+    </div>
+    <div class="glass-card-body">
+        <form asp-controller="Trains" asp-action="Search" method="post">
+            <div class="row g-2 align-items-end">
+                <div class="col-lg col-md-6 col-sm-6">
+                    <label for="StartDate" class="form-label">Начало</label>
+                    <input type="datetime-local" asp-for="SearchCriteria.StartDate" class="form-control" />
+                </div>
+                <div class="col-lg col-md-6 col-sm-6">
+                    <label for="EndDate" class="form-label">Конец</label>
+                    <input type="datetime-local" asp-for="SearchCriteria.EndDate" class="form-control" />
+                </div>
+                <div class="col-lg col-md-4 col-sm-6">
+                    <label for="TimeZone" class="form-label">Часовой пояс</label>
+                    <select name="TimeZone" id="TimeZone" class="form-select">
+                        @foreach (var tz in Model.SearchCriteria.AvailableTimeZones)
+                        {
+                            <option value="@tz.Value" selected="@(Model.SearchCriteria.TimeZone == tz.Value)">@tz.DisplayName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-lg col-md-4 col-sm-6">
+                    <label for="StationId" class="form-label">Станция</label>
+                    <select name="StationId" id="StationId" class="form-select">
+                        <option value="" selected="@(!Model.SearchCriteria.StationId.HasValue)">Все станции</option>
+                        @foreach (var station in Model.SearchCriteria.AvailableStations)
+                        {
+                            <option value="@station.Id" selected="@(Model.SearchCriteria.StationId == station.Id)">@station.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-lg col-md-4 col-sm-6">
+                    <label for="TrainNumber" class="form-label">Номер поезда</label>
+                    <select name="TrainNumber" id="TrainNumber" class="form-select">
+                        <option value="">Все поезда</option>
+                        @* Добавляем основные поезда напрямую в HTML чтобы избежать мелькания *@
+                        @{
+                            if (Model.SearchCriteria.AvailableTrains?.Any() == true)
+                            {
+                                foreach (var train in Model.SearchCriteria.AvailableTrains.OrderBy(t => t.Number))
+                                {
+                                    <option value="@train.Number" selected="@(Model.SearchCriteria.TrainNumber == train.Number)">@train.Number</option>
+                                }
+                            }
+                        }
+                    </select>
+                    @* Сохраняем значение для восстановления в JavaScript *@
+                    <input type="hidden" id="SelectedTrainNumber" value="@(Model.SearchCriteria.TrainNumber ?? "")" />
+                </div>
+                <div class="col-lg col-md-4 col-sm-6">
+                    <label for="Status" class="form-label">Статус</label>
+                    <select name="Status" id="Status" class="form-select">
+                        @foreach (var status in Model.SearchCriteria.AvailableStatuses)
+                        {
+                            <option value="@status.Value" selected="@(Model.SearchCriteria.Status == status.Value)">@status.DisplayName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-lg-auto col-md-4 col-sm-12">
+                    <button type="submit" class="btn btn-accent w-100" style="min-width: 100px;">
+                        <i class="bi bi-search me-1"></i>Найти
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Ошибка -->
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        <i class="bi bi-exclamation-triangle me-2"></i>@Model.ErrorMessage
+    </div>
+}
+
+<!-- Подсказка -->
+@if (!Model.HasSearched && string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="glass-card">
+        <div class="empty-state">
+            <i class="bi bi-train-front"></i>
+            <p>Выберите параметры поиска и нажмите <strong>Найти</strong>.</p>
+        </div>
+    </div>
+}
+
+<!-- Результаты -->
+@if (Model.HasSearched)
+{
+    <div class="glass-card">
+        <div class="glass-card-header">
+            <div class="icon-badge"><i class="bi bi-train-front text-white"></i></div>
+            <h5>Результаты</h5>
+            <span class="stat-pill ms-auto">
+                <i class="bi bi-train-front"></i>
+                @Model.Trains.Count поездов
+            </span>
+        </div>
+        <div class="table-wrapper">
+            <table class="data-table" id="trainsTable">
+                <thead>
+                    <tr>
+                        <th>Номер поезда</th>
+                        <th>Станция</th>
+                        <th>Отправление (@Model.SearchCriteria.TimeZone)</th>
+                        <th>Прибытие (@Model.SearchCriteria.TimeZone)</th>
+                        <th>Статус</th>
+                        <th>Вагоны</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Trains.Any())
+                    {
+                        @foreach (var train in Model.Trains)
+                        {
+                            <tr class="train-row" style="cursor: pointer;" onclick="showTrain(@train.Id)">
+                                <td>
+                                    <span class="badge-train">
+                                        <i class="bi bi-train-front me-1"></i>@train.Number
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge-station">@train.StationName</span>
+                                </td>
+                                <td>
+                                    @if (train.DepartureTimeLocal.HasValue)
+                                    {
+                                        <span>@train.DepartureTimeLocal.Value.ToString("dd.MM HH:mm")</span>
+                                    }
+                                    else
+                                    {
+                                        <span style="opacity:0.4">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (train.ArrivalTimeLocal.HasValue)
+                                    {
+                                        <span>@train.ArrivalTimeLocal.Value.ToString("dd.MM HH:mm")</span>
+                                    }
+                                    else
+                                    {
+                                        <span style="opacity:0.4">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="@(train.Status == 1 ? "badge-active" : "badge-completed")">
+                                        <i class="bi @(train.Status == 1 ? "bi-arrow-up-circle me-1" : "bi-arrow-down-circle me-1")"></i>@train.StatusText
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="stat-pill">
+                                        <i class="bi bi-box-seam"></i> @train.WagonCount
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-4" style="opacity:0.6">
+                                <i class="bi bi-train-front me-2"></i>Поезда не найдены
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<!-- Модальное окно деталей поезда -->
+<div class="modal fade" id="trainModal" tabindex="-1" aria-labelledby="trainModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content glass-card">
+            <div class="modal-header border-0">
+                <h5 class="modal-title" id="trainModalLabel">Детали поезда</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="trainModalBody">
+                <!-- Содержимое загружается динамически -->
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Date validation
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.querySelector('form[action*="Search"]');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                const startDateValue = document.getElementById('StartDate').value;
+                const endDateValue = document.getElementById('EndDate').value;
+                
+                if (!startDateValue || !endDateValue) {
+                    return;
+                }
+                
+                const startDate = new Date(startDateValue);
+                const endDate = new Date(endDateValue);
+                
+                if (startDate > endDate) {
+                    e.preventDefault();
+                    alert('Дата окончания должна быть позже даты начала');
+                    return false;
+                }
+            });
+        }
+    });
+
+    // Train filter: load from server and handle selection
+    (function() {
+        const trainSelect = document.getElementById('TrainNumber');
+        const selectedTrainInput = document.getElementById('SelectedTrainNumber');
+        if (!trainSelect) return;
+
+        // Store current options to prevent flickering
+        let isLoaded = false;
+        let currentTrains = [];
+
+        // Load trains from server
+        async function loadTrains() {
+            if (isLoaded) return; // Prevent multiple loads
+            
+            // Check if trains are already loaded in HTML
+            if (trainSelect.options.length > 1) {
+                isLoaded = true;
+                currentTrains = Array.from(trainSelect.options).slice(1).map(opt => ({
+                    number: opt.value,
+                    text: opt.textContent
+                }));
+                return;
+            }
+            
+            try {
+                // Show loading state
+                trainSelect.disabled = true;
+                trainSelect.style.opacity = '0.6';
+
+                const response = await fetch('/Trains/GetTrains');
+                const trains = await response.json();
+                
+                // Store trains and mark as loaded
+                currentTrains = trains;
+                isLoaded = true;
+
+                // Update select without clearing first
+                updateTrainSelect();
+                
+                // Restore selected value from hidden field (ModelState)
+                const selectedValue = selectedTrainInput ? selectedTrainInput.value : '';
+                if (selectedValue) {
+                    trainSelect.value = selectedValue;
+                }
+            } catch (error) {
+                console.error('Failed to load trains:', error);
+            } finally {
+                trainSelect.disabled = false;
+                trainSelect.style.opacity = '1';
+            }
+        }
+
+        function updateTrainSelect() {
+            // Get current selected value
+            const currentValue = trainSelect.value;
+            
+            // Clear and rebuild options
+            trainSelect.innerHTML = '<option value="">Все поезда</option>';
+            
+            // Add train options
+            currentTrains.forEach(train => {
+                const opt = document.createElement('option');
+                opt.value = train.number;
+                opt.textContent = train.number;
+                trainSelect.appendChild(opt);
+            });
+            
+            // Restore selection
+            if (currentValue) {
+                trainSelect.value = currentValue;
+            }
+        }
+
+        // Load trains on page load
+        loadTrains();
+
+        // Handle train selection change
+        trainSelect.addEventListener('change', function() {
+            // Update hidden field when selection changes
+            if (selectedTrainInput) {
+                selectedTrainInput.value = this.value;
+            }
+        });
+    })();
+
+    // Train detail modal
+    function showTrain(trainId) {
+        const body = document.getElementById('trainModalBody');
+        body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-light" role="status"></div><div class="mt-2" style="opacity:0.6">Загрузка деталей...</div></div>';
+        new bootstrap.Modal(document.getElementById('trainModal')).show();
+
+        fetch('/Trains/Detail?id=' + trainId)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    body.innerHTML = `<div class="text-center py-4" style="opacity:0.6">${data.error}</div>`;
+                    return;
+                }
+                const depUtc = data.departureTimeUtc && !data.departureTimeUtc.startsWith('0001') ? new Date(data.departureTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
+                const arrUtc = data.arrivalTimeUtc && !data.arrivalTimeUtc.startsWith('0001') ? new Date(data.arrivalTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
+                let wagonRows = '';
+                (data.wagons || []).forEach(w => {
+                    wagonRows += `<tr><td class="text-center"><strong>${w.positionInTrain}</strong></td><td><span class="badge-epc">${w.inventoryNumber}</span></td></tr>`;
+                });
+                body.innerHTML = `
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <span style="opacity:0.6">Номер поезда</span><br/>
+                            <span style="font-size:1.2rem; font-weight:600;">${data.number}</span>
+                        </div>
+                        <div class="col-6">
+                            <span style="opacity:0.6">Станция</span><br/>
+                            <span class="badge-station">${data.stationName}</span>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <span style="opacity:0.6">Отправление (UTC)</span><br/><strong>${depUtc}</strong>
+                        </div>
+                        <div class="col-6">
+                            <span style="opacity:0.6">Прибытие (UTC)</span><br/><strong>${arrUtc}</strong>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <span style="opacity:0.6">Вагоны в составе</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span>
+                    </div>
+                    <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
+                        <table class="data-table" style="margin:0">
+                            <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>
+                            <tbody>${wagonRows}</tbody>
+                        </table>
+                    </div>
+                `;
+            })
+            .catch(err => {
+                body.innerHTML = `<div class="text-center py-4" style="color:#f87171">Ошибка загрузки: ${err.message}</div>`;
+            });
+    }
+</script>
+
+<style>
+.badge-active {
+    background: rgba(74, 222, 128, 0.15);
+    color: #4ade80;
+    padding: 0.25rem 0.75rem;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.badge-completed {
+    background: rgba(251, 191, 36, 0.15);
+    color: #fbbf24;
+    padding: 0.25rem 0.75rem;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.train-row:hover {
+    background: rgba(99, 102, 241, 0.1);
+}
+</style>
+}

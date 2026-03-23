@@ -7,7 +7,9 @@ public sealed record TrainDto(
     DateTime? DepartureTimeUtc,
     DateTime? ArrivalTimeUtc,
     int Status,
-    int WagonCount);
+    int WagonCount,
+    DateTime? DepartureTimeLocal = null,
+    DateTime? ArrivalTimeLocal = null);
 
 public sealed record TrainWagonDto(
     int PositionInTrain,
@@ -24,4 +26,6 @@ public sealed record StationDetailDto(
 public sealed record DailyStatsRow(
     DateTime Date,
     int Departures,
-    int Arrivals);
+    int Arrivals,
+    int[] TrainIds,
+    string[] WagonIds);

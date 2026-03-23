@@ -86,6 +86,42 @@ message DailyStats {
   string date = 1;
   int32 departures = 2;
   int32 arrivals = 3;
+  repeated int32 train_ids = 4;
+  repeated string wagon_ids = 5;
+}
+
+message TrainsRequest {
+  google.protobuf.Timestamp start = 1;
+  google.protobuf.Timestamp end = 2;
+  string time_zone = 3;
+  optional int32 station_id = 4;
+  optional string train_number = 5;
+  int32 status = 6; // 0=All, 1=Active, 2=Completed
+}
+
+message TrainsResponse {
+  repeated TrainItem trains = 1;
+}
+
+message TrainItem {
+  int32 id = 1;
+  string number = 2;
+  string station_name = 3;
+  google.protobuf.Timestamp departure_time_utc = 4;
+  google.protobuf.Timestamp arrival_time_utc = 5;
+  int32 status = 6;
+  int32 wagon_count = 7;
+  string departure_time_local = 8;
+  string arrival_time_local = 9;
+}
+
+message UniqueTrainsResponse {
+  repeated TrainOption trains = 1;
+}
+
+message TrainOption {
+  int32 id = 1;
+  string number = 2;
 }
 
 service WagonService {
@@ -93,4 +129,6 @@ service WagonService {
   rpc GetStations(Empty) returns (StationList);
   rpc GetTrain(TrainRequest) returns (TrainDetail);
   rpc GetStationDetail(StationDetailRequest) returns (StationDetailResponse);
+  rpc GetTrains(TrainsRequest) returns (TrainsResponse);
+  rpc GetUniqueTrains(Empty) returns (UniqueTrainsResponse);
 }

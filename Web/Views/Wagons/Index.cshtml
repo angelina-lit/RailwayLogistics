@@ -13,24 +13,24 @@
 
 <div class="glass-card mb-4">
     <div class="glass-card-header">
-        <div class="icon-badge"><i class="bi bi-funnel text-white"></i></div>
-        <h5>Фильтры поиска</h5>
+        <div class="icon-badge"><i class="bi bi-search text-white"></i></div>
+        <h5>Поиск вагонов</h5>
     </div>
     <div class="glass-card-body">
         <form asp-controller="Wagons" asp-action="Search" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-            <div class="row g-3 align-items-end">
-                <div class="col-lg-2 col-md-6">
+            <div class="row g-2 align-items-end">
+                <div class="col-lg col-md-6 col-sm-6">
                     <label for="StartDate" class="form-label">Начало периода</label>
                     <input name="StartDate" id="StartDate" type="datetime-local" class="form-control"
                            value="@Model.SearchCriteria.StartDate?.ToString("yyyy-MM-ddTHH:mm")" />
                 </div>
-                <div class="col-lg-2 col-md-6">
+                <div class="col-lg col-md-6 col-sm-6">
                     <label for="EndDate" class="form-label">Конец периода</label>
                     <input name="EndDate" id="EndDate" type="datetime-local" class="form-control"
                            value="@Model.SearchCriteria.EndDate?.ToString("yyyy-MM-ddTHH:mm")" />
                 </div>
-                <div class="col-lg-2 col-md-6">
+                <div class="col-lg col-md-4 col-sm-6">
                     <label for="TimeZone" class="form-label">Часовой пояс</label>
                     <select name="TimeZone" id="TimeZone" class="form-select">
                         @foreach (var tz in Model.SearchCriteria.AvailableTimeZones)
@@ -39,7 +39,7 @@
                         }
                     </select>
                 </div>
-                <div class="col-lg-2 col-md-6">
+                <div class="col-lg col-md-4 col-sm-6">
                     <label for="StationId" class="form-label">Станция</label>
                     <select name="StationId" id="StationId" class="form-select">
                         <option value="">Все станции</option>
@@ -49,7 +49,7 @@
                         }
                     </select>
                 </div>
-                <div class="col-lg-1 col-md-6">
+                <div class="col-lg col-md-4 col-sm-6">
                     <label for="Direction" class="form-label">Событие</label>
                     <select name="Direction" id="Direction" class="form-select">
                         <option value="0" selected="@(Model.SearchCriteria.Direction == 0)">Все</option>
@@ -57,7 +57,7 @@
                         <option value="2" selected="@(Model.SearchCriteria.Direction == 2)">Прибытие</option>
                     </select>
                 </div>
-                <div class="col-lg-2 col-md-6">
+                <div class="col-lg col-md-4 col-sm-6">
                     <label for="TrainFilter" class="form-label">Поезд</label>
                     <select name="TrainFilter" id="TrainFilter" class="form-select">
                         <option value="">Все поезда</option>
@@ -75,8 +75,8 @@
                     @* Сохраняем значение для восстановления в JavaScript *@
                     <input type="hidden" id="SelectedTrainFilter" value="@(Model.SearchCriteria.TrainFilter?.ToString() ?? "")" />
                 </div>
-                <div class="col-lg-1 col-md-12">
-                    <button type="submit" class="btn btn-accent w-100">
+                <div class="col-lg-auto col-md-12">
+                    <button type="submit" class="btn btn-accent w-100" style="min-width: 100px;">
                         <i class="bi bi-search me-1"></i>Найти
                     </button>
                 </div>
@@ -104,9 +104,7 @@
                         <th>Станция</th>
                         <th>Событие</th>
                         <th>Поезд</th>
-                        <th>Отправление (UTC)</th>
                         <th>Отправление (@Model.SearchCriteria.TimeZone)</th>
-                        <th>Прибытие (UTC)</th>
                         <th>Прибытие (@Model.SearchCriteria.TimeZone)</th>
                     </tr>
                 </thead>
@@ -148,10 +146,8 @@
                                     <span style="opacity:0.4">—</span>
                                 }
                             </td>
-                            <td>@(wagon.DepartureTimeUtc != DateTime.MinValue ? wagon.DepartureTimeUtc.ToString("yyyy-MM-dd HH:mm:ss") : "—")</td>
-                            <td>@(wagon.DepartureTimeLocal != DateTime.MinValue ? wagon.DepartureTimeLocal.ToString("yyyy-MM-dd HH:mm:ss") : "—")</td>
-                            <td>@(wagon.ArrivalTimeUtc.HasValue && wagon.ArrivalTimeUtc != DateTime.MinValue ? wagon.ArrivalTimeUtc.Value.ToString("yyyy-MM-dd HH:mm:ss") : "—")</td>
-                            <td>@(wagon.ArrivalTimeLocal.HasValue && wagon.ArrivalTimeLocal != DateTime.MinValue ? wagon.ArrivalTimeLocal.Value.ToString("yyyy-MM-dd HH:mm:ss") : "—")</td>
+                            <td>@(wagon.DepartureTimeLocal != DateTime.MinValue ? wagon.DepartureTimeLocal.ToString("dd.MM HH:mm") : "—")</td>
+                            <td>@(wagon.ArrivalTimeLocal.HasValue && wagon.ArrivalTimeLocal != DateTime.MinValue ? wagon.ArrivalTimeLocal.Value.ToString("dd.MM HH:mm") : "—")</td>
                         </tr>
                     }
                 </tbody>
@@ -373,7 +369,7 @@ else if (!Model.HasSearched && !Model.HasError)
 
     function showTrain(trainId) {
         const body = document.getElementById('trainModalBody');
-        body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-light" role="status"></div></div>';
+        body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-light" role="status"></div><div class="mt-2" style="opacity:0.6">Загрузка актуальных данных...</div></div>';
         new bootstrap.Modal(document.getElementById('trainModal')).show();
 
         fetch('/Wagons/TrainDetail?id=' + trainId)
@@ -408,7 +404,10 @@ else if (!Model.HasSearched && !Model.HasError)
                             <span style="opacity:0.6">Прибытие (UTC)</span><br/><strong>${arrUtc}</strong>
                         </div>
                     </div>
-                    <div class="mb-2"><span style="opacity:0.6">Вагоны в составе</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span></div>
+                    <div class="mb-2">
+                        <span style="opacity:0.6">Вагоны в составе</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span>
+                        <span class="ms-2" style="opacity:0.5; font-size:0.8rem;"><i class="bi bi-arrow-clockwise me-1"></i>Актуальные данные</span>
+                    </div>
                     <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
                         <table class="data-table" style="margin:0">
                             <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>

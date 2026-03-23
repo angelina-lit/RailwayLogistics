@@ -97,7 +97,9 @@ ORDER BY a.""ArrivalTime"";";
 
     private const string TrainSql = @"SELECT t.""Id"", t.""Number"", s.""Name"" AS ""StationName"",
        t.""DepartureTimeUtc"", t.""ArrivalTimeUtc"", t.""Status"",
-       (SELECT COUNT(*)::int FROM ""TrainWagon"" tw WHERE tw.""TrainId"" = t.""Id"") AS ""WagonCount""
+       (SELECT COUNT(*)::int FROM ""TrainWagon"" tw WHERE tw.""TrainId"" = t.""Id"") AS ""WagonCount"",
+       NULL::timestamp AS ""DepartureTimeLocal"",
+       NULL::timestamp AS ""ArrivalTimeLocal""
 FROM ""Train"" t
 JOIN ""Station"" s ON s.""Id"" = t.""StationId""
 WHERE t.""Id"" = @trainId;";
@@ -208,31 +210,56 @@ ORDER BY tw.""PositionInTrain"";";
        (SELECT COUNT(DISTINCT tw.""EpcId"")::int FROM ""TrainWagon"" tw JOIN ""Train"" t ON t.""Id""=tw.""TrainId"" WHERE t.""StationId""=s.""Id"") AS ""TotalWagons""
 FROM ""Station"" s WHERE s.""Id""=@stationId;";
 
-    private const string DailyStatsSql = @"SELECT d.""day"" AS ""Date"",
-       COALESCE(dep.cnt, 0)::int AS ""Departures"",
-       COALESCE(arr.cnt, 0)::int AS ""Arrivals""
-FROM (
+    private const string DailyStatsSql = @"
+WITH daterange AS (
     SELECT generate_series(
         @startDate::date,
         @endDate::date,
         '1 day'::interval
-    )::date AS ""day""
-) d
-LEFT JOIN (
-    SELECT (ee.""Time"" AT TIME ZONE 'UTC')::date AS ""day"", COUNT(*)::int AS cnt
-    FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath""
-    WHERE p.""IdStation""=@stationId AND ee.""Type""=1
-      AND ee.""Time"" >= @startTs AND ee.""Time"" <= @endTs
+    )::date AS day
+),
+departures AS (
+    SELECT 
+        (ee.""Time"" AT TIME ZONE 'UTC')::date AS day,
+        COUNT(*)::int AS cnt,
+        COALESCE(ARRAY_AGG(DISTINCT tw.""TrainId"") FILTER (WHERE tw.""TrainId"" IS NOT NULL), ARRAY[]::int[]) AS train_ids,
+        COALESCE(ARRAY_AGG(DISTINCT e.""Number"") FILTER (WHERE e.""Number"" IS NOT NULL AND TRIM(e.""Number"") <> '00000000'), ARRAY[]::text[]) AS wagon_ids
+    FROM ""EpcEvent"" ee 
+    JOIN ""Path"" p ON p.""Id""=ee.""IdPath""
+    JOIN ""Epc"" e ON e.""Id""=ee.""IdEpc""
+    LEFT JOIN ""TrainWagon"" tw ON tw.""EpcId""=ee.""IdEpc""
+    WHERE p.""IdStation""=@stationId 
+        AND ee.""Type""=1
+        AND ee.""Time"" >= @startTs 
+        AND ee.""Time"" <= @endTs
     GROUP BY (ee.""Time"" AT TIME ZONE 'UTC')::date
-) dep ON dep.""day""=d.""day""
-LEFT JOIN (
-    SELECT (ee.""Time"" AT TIME ZONE 'UTC')::date AS ""day"", COUNT(*)::int AS cnt
-    FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath""
-    WHERE p.""IdStation""=@stationId AND ee.""Type""=0
-      AND ee.""Time"" >= @startTs AND ee.""Time"" <= @endTs
+),
+arrivals AS (
+    SELECT 
+        (ee.""Time"" AT TIME ZONE 'UTC')::date AS day,
+        COUNT(*)::int AS cnt,
+        COALESCE(ARRAY_AGG(DISTINCT tw.""TrainId"") FILTER (WHERE tw.""TrainId"" IS NOT NULL), ARRAY[]::int[]) AS train_ids,
+        COALESCE(ARRAY_AGG(DISTINCT e.""Number"") FILTER (WHERE e.""Number"" IS NOT NULL AND TRIM(e.""Number"") <> '00000000'), ARRAY[]::text[]) AS wagon_ids
+    FROM ""EpcEvent"" ee 
+    JOIN ""Path"" p ON p.""Id""=ee.""IdPath""
+    JOIN ""Epc"" e ON e.""Id""=ee.""IdEpc""
+    LEFT JOIN ""TrainWagon"" tw ON tw.""EpcId""=ee.""IdEpc""
+    WHERE p.""IdStation""=@stationId 
+        AND ee.""Type""=0
+        AND ee.""Time"" >= @startTs 
+        AND ee.""Time"" <= @endTs
     GROUP BY (ee.""Time"" AT TIME ZONE 'UTC')::date
-) arr ON arr.""day""=d.""day""
-ORDER BY d.""day"";";    
+)
+SELECT 
+    d.day AS ""Date"",
+    COALESCE(dep.cnt, 0)::int AS ""Departures"",
+    COALESCE(arr.cnt, 0)::int AS ""Arrivals"",
+    COALESCE(dep.train_ids, ARRAY[]::int[]) || COALESCE(arr.train_ids, ARRAY[]::int[]) AS ""TrainIds"",
+    COALESCE(dep.wagon_ids, ARRAY[]::text[]) || COALESCE(arr.wagon_ids, ARRAY[]::text[]) AS ""WagonIds""
+FROM daterange d
+LEFT JOIN departures dep ON dep.day = d.day
+LEFT JOIN arrivals arr ON arr.day = d.day
+ORDER BY d.day;";    
 
     private const string EventDateRangeSql = @"SELECT MIN(ee.""Time""), MAX(ee.""Time"")
 FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath""
@@ -270,8 +297,75 @@ WHERE p.""IdStation""=@stationId;";
         var endTs = endFull;
 
         var cmd = new CommandDefinition(DailyStatsSql, new { stationId, startDate, endDate, startTs, endTs }, commandType: CommandType.Text, cancellationToken: cancellationToken);
-        var rows = await connection.QueryAsync<DailyStatsRow>(cmd);
-        return rows.ToList();
+        var dynamicRows = await connection.QueryAsync(cmd);
+        
+        var rows = dynamicRows.Select(row => new DailyStatsRow(
+            Date: (DateTime)row.Date,
+            Departures: (int)row.Departures,
+            Arrivals: (int)row.Arrivals,
+            TrainIds: row.TrainIds as int[] ?? Array.Empty<int>(),
+            WagonIds: row.WagonIds as string[] ?? Array.Empty<string>()
+        )).ToList();
+        
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<(int Id, string Number)>> GetUniqueTrainsAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        
+        const string sql = @"
+            SELECT DISTINCT t.""Id"", t.""Number""
+            FROM ""Train"" t
+            WHERE t.""Number"" IS NOT NULL 
+                AND TRIM(t.""Number"") <> ''
+            ORDER BY t.""Number""";
+        
+        var cmd = new CommandDefinition(sql, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        var trains = await connection.QueryAsync<(int Id, string Number)>(cmd);
+        return trains.ToList();
+    }
+
+    public async Task<IReadOnlyList<TrainDto>> GetTrainsAsync(
+        DateTime startUtc,
+        DateTime endUtc,
+        string timeZoneId,
+        int? stationId,
+        string? trainNumber,
+        int status,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        
+        const string sql = @"
+            SELECT t.""Id"", t.""Number"", s.""Name"" AS ""StationName"",
+                   t.""DepartureTimeUtc"", t.""ArrivalTimeUtc"", t.""Status"",
+                   (SELECT COUNT(*)::int FROM ""TrainWagon"" tw WHERE tw.""TrainId"" = t.""Id"") AS ""WagonCount"",
+                   (t.""DepartureTimeUtc"" AT TIME ZONE @timeZone) AS ""DepartureTimeLocal"",
+                   (t.""ArrivalTimeUtc"" AT TIME ZONE @timeZone) AS ""ArrivalTimeLocal""
+            FROM ""Train"" t
+            JOIN ""Station"" s ON s.""Id"" = t.""StationId""
+            WHERE (@stationId::int IS NULL OR t.""StationId"" = @stationId)
+              AND (@trainNumber::text IS NULL OR t.""Number"" = @trainNumber)
+              AND (@status::int = 0 OR t.""Status"" = @status)
+              AND (
+                  (t.""DepartureTimeUtc"" IS NOT NULL AND t.""DepartureTimeUtc"" BETWEEN @startUtc AND @endUtc)
+                  OR (t.""ArrivalTimeUtc"" IS NOT NULL AND t.""ArrivalTimeUtc"" BETWEEN @startUtc AND @endUtc)
+              )
+            ORDER BY COALESCE(t.""DepartureTimeUtc"", t.""ArrivalTimeUtc"")";
+        
+        var parameters = new {
+            startUtc,
+            endUtc,
+            timeZone = timeZoneId,
+            stationId = stationId ?? (object)DBNull.Value,
+            trainNumber = trainNumber ?? (object)DBNull.Value,
+            status
+        };
+        
+        var cmd = new CommandDefinition(sql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        var trains = await connection.QueryAsync<TrainDto>(cmd);
+        return trains.ToList();
     }
 
     private sealed record WagonRow(

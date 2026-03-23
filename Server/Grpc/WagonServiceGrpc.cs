@@ -159,9 +159,87 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
         {
             Date = ds.Date.ToString("yyyy-MM-dd"),
             Departures = ds.Departures,
-            Arrivals = ds.Arrivals
+            Arrivals = ds.Arrivals,
+            TrainIds = { ds.TrainIds },
+            WagonIds = { ds.WagonIds }
         }));
         return response;
+    }
+
+    public override async Task<TrainsResponse> GetTrains(TrainsRequest request, ServerCallContext context)
+    {
+        _logger.LogInformation("GetTrains called with Start={Start}, End={End}, TimeZone={TimeZone}, StationId={StationId}, TrainNumber={TrainNumber}, Status={Status}", 
+            request.Start, request.End, request.TimeZone, request.StationId, request.TrainNumber, request.Status);
+
+        try
+        {
+            var startUtc = DateTime.SpecifyKind(request.Start.ToDateTime(), DateTimeKind.Utc);
+            var endUtc = DateTime.SpecifyKind(request.End.ToDateTime(), DateTimeKind.Utc);
+            int? stationId = request.HasStationId ? request.StationId : null;
+            string? trainNumber = !string.IsNullOrEmpty(request.TrainNumber) ? request.TrainNumber : null;
+
+            var trains = await _repository.GetTrainsAsync(
+                startUtc,
+                endUtc,
+                request.TimeZone,
+                stationId,
+                trainNumber,
+                request.Status,
+                context.CancellationToken);
+
+            var response = new TrainsResponse();
+            response.Trains.AddRange(trains.Select(t => new TrainItem
+            {
+                Id = t.Id,
+                Number = t.Number,
+                StationName = t.StationName,
+                DepartureTimeUtc = t.DepartureTimeUtc.HasValue
+                    ? Timestamp.FromDateTime(DateTime.SpecifyKind(t.DepartureTimeUtc.Value, DateTimeKind.Utc))
+                    : Timestamp.FromDateTime(DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc)),
+                ArrivalTimeUtc = t.ArrivalTimeUtc.HasValue
+                    ? Timestamp.FromDateTime(DateTime.SpecifyKind(t.ArrivalTimeUtc.Value, DateTimeKind.Utc))
+                    : Timestamp.FromDateTime(DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc)),
+                DepartureTimeLocal = t.DepartureTimeLocal.HasValue ? FormatLocal(t.DepartureTimeLocal.Value) : "",
+                ArrivalTimeLocal = t.ArrivalTimeLocal.HasValue ? FormatLocal(t.ArrivalTimeLocal.Value) : "",
+                Status = t.Status,
+                WagonCount = t.WagonCount
+            }));
+
+            return response;
+        }
+        catch (RpcException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error while handling GetTrains request");
+            throw new RpcException(new Status(StatusCode.Internal, "An unexpected error occurred."));
+        }
+    }
+
+    public override async Task<UniqueTrainsResponse> GetUniqueTrains(Station.Empty request, ServerCallContext context)
+    {
+        _logger.LogInformation("GetUniqueTrains called");
+
+        try
+        {
+            var trains = await _repository.GetUniqueTrainsAsync(context.CancellationToken);
+            
+            var response = new UniqueTrainsResponse();
+            response.Trains.AddRange(trains.Select(t => new TrainOption
+            {
+                Id = t.Id,
+                Number = t.Number
+            }));
+
+            return response;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error while handling GetUniqueTrains request");
+            throw new RpcException(new Status(StatusCode.Internal, "An unexpected error occurred."));
+        }
     }
 
     private static string FormatLocal(DateTime value)

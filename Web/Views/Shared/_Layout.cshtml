@@ -211,7 +211,7 @@
 <body>
     <nav class="navbar navbar-expand-lg navbar-custom sticky-top">
         <div class="container-fluid px-4">
-            <a class="navbar-brand" asp-controller="Wagons" asp-action="Index">
+            <a class="navbar-brand" asp-controller="Trains" asp-action="Index">
                 <i class="bi bi-train-front-fill me-2"></i>Железнодорожная логистика
             </a>
             <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
@@ -219,6 +219,9 @@
             </button>
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav ms-auto gap-1">
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Trains" asp-action="Index"><i class="bi bi-train-front me-1"></i>Поезда</a>
+                    </li>
                     <li class="nav-item">
                         <a class="nav-link" asp-controller="Wagons" asp-action="Index"><i class="bi bi-box-seam me-1"></i>Вагоны</a>
                     </li>

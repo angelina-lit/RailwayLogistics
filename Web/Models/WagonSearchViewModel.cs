@@ -4,11 +4,9 @@ namespace Station.Web.Models;
 
 public class WagonSearchViewModel
 {
-    [Required(ErrorMessage = "Start date is required")]
     [Display(Name = "Start Date")]
     public DateTime? StartDate { get; set; }
 
-    [Required(ErrorMessage = "End date is required")]
     [Display(Name = "End Date")]
     public DateTime? EndDate { get; set; }
 
@@ -43,4 +41,4 @@ public record TimeZoneOption(string Value, string DisplayName);
 
 public record StationOption(int Id, string Name);
 
-public record TrainOption(int Id, string Number);
+// TrainOption перенесен в TrainSearchViewModel.cs
