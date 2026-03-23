@@ -30,7 +30,8 @@ internal sealed class GrpcWagonGateway : IWagonGateway
         string timeZoneId,
         int? stationId,
         int direction,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? trainId = null)
     {
         var request = new PeriodRequest
         {
@@ -43,13 +44,17 @@ internal sealed class GrpcWagonGateway : IWagonGateway
         if (stationId.HasValue)
             request.StationId = stationId.Value;
 
+        if (trainId.HasValue)
+            request.TrainId = trainId.Value;
+
         _logger.LogDebug(
-            "Requesting wagons from {Start} to {End} for time zone {TimeZone}, stationId={StationId}, direction={Direction}",
+            "Requesting wagons from {Start} to {End} for time zone {TimeZone}, stationId={StationId}, direction={Direction}, trainId={TrainId}",
             request.Start,
             request.End,
             timeZoneId,
             stationId,
-            direction);
+            direction,
+            trainId);
 
         var response = await _client
             .GetWagonsAsync(request, cancellationToken: cancellationToken)

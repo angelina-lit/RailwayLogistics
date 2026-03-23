@@ -14,7 +14,8 @@ public interface IWagonGateway
         string timeZoneId,
         int? stationId,
         int direction,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        int? trainId = null);
 
     Task<IReadOnlyList<StationInfo>> GetStationsAsync(CancellationToken cancellationToken);
 

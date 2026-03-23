@@ -30,10 +30,11 @@ public sealed class WagonServiceGrpc : WagonService.WagonServiceBase
         var startUtc = DateTime.SpecifyKind(request.Start.ToDateTime(), DateTimeKind.Utc);
         var endUtc = DateTime.SpecifyKind(request.End.ToDateTime(), DateTimeKind.Utc);
         int? stationId = request.HasStationId ? request.StationId : null;
+        int? trainId = request.HasTrainId ? request.TrainId : null;
 
         try
         {
-            var result = await _useCase.ExecuteAsync(startUtc, endUtc, request.TimeZone, stationId, request.Direction, context.CancellationToken);
+            var result = await _useCase.ExecuteAsync(startUtc, endUtc, request.TimeZone, stationId, request.Direction, context.CancellationToken, trainId);
             if (result.IsFailure)
             {
                 var error = result.Error!;

@@ -22,6 +22,11 @@ public class WagonSearchViewModel
     [Display(Name = "Direction")]
     public int Direction { get; set; } = 0;
 
+    [Display(Name = "Train")]
+    public int? TrainFilter { get; set; }
+
+    public List<TrainOption> AvailableTrains { get; set; } = new();
+
     public List<TimeZoneOption> AvailableTimeZones { get; set; } = new()
     {
         new TimeZoneOption("UTC", "UTC"),
@@ -37,3 +42,5 @@ public class WagonSearchViewModel
 public record TimeZoneOption(string Value, string DisplayName);
 
 public record StationOption(int Id, string Name);
+
+public record TrainOption(int Id, string Number);

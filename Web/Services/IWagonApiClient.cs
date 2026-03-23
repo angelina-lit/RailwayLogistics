@@ -2,7 +2,7 @@ namespace Station.Web.Services;
 
 public interface IWagonApiClient
 {
-    Task<WagonApiResponse> GetWagonsAsync(DateTime start, DateTime end, string timeZone, int? stationId, int direction, CancellationToken cancellationToken = default);
+    Task<WagonApiResponse> GetWagonsAsync(DateTime start, DateTime end, string timeZone, int? stationId, int direction, int? trainId = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<StationOptionDto>> GetStationsAsync(CancellationToken cancellationToken = default);
     Task<TrainDetailDto?> GetTrainAsync(int trainId, CancellationToken cancellationToken = default);
     Task<StationDetailApiDto?> GetStationDetailAsync(int stationId, string? start = null, string? end = null, CancellationToken cancellationToken = default);

@@ -11,6 +11,7 @@ message PeriodRequest {
   string time_zone = 3;
   optional int32 station_id = 4;
   int32 direction = 5;
+  optional int32 train_id = 6;
 }
 
 message Wagon {

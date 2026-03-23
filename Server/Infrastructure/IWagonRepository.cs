@@ -13,7 +13,8 @@ public interface IWagonRepository
         string timeZoneId,
         int? stationId,
         int direction,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        int? trainId = null);
 
     Task<IReadOnlyList<StationDto>> GetStationsAsync(CancellationToken cancellationToken);
 

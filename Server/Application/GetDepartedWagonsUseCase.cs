@@ -31,7 +31,8 @@ public sealed class GetWagonsUseCase : IGetWagonsUseCase
         string? timeZoneId,
         int? stationId,
         int direction,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? trainId = null)
     {
         var periodResult = _periodService.Normalize(startUtc, endUtc, timeZoneId);
         if (periodResult.IsFailure)
@@ -42,12 +43,13 @@ public sealed class GetWagonsUseCase : IGetWagonsUseCase
         var period = periodResult.Value;
 
         _logger.LogInformation(
-            "Fetching wagons between {Start} and {End} (UTC) using time zone {TimeZone}, stationId={StationId}, direction={Direction}",
+            "Fetching wagons between {Start} and {End} (UTC) using time zone {TimeZone}, stationId={StationId}, direction={Direction}, trainId={TrainId}",
             period.StartUtc,
             period.EndUtc,
             period.TimeZoneId,
             stationId,
-            direction);
+            direction,
+            trainId);
 
         var wagons = await _repository.GetWagonsAsync(
             period.StartUtc,
@@ -55,7 +57,8 @@ public sealed class GetWagonsUseCase : IGetWagonsUseCase
             period.TimeZoneId,
             stationId,
             direction,
-            cancellationToken);
+            cancellationToken,
+            trainId);
 
         _logger.LogInformation("Retrieved {Count} wagons for the requested period", wagons.Count);
         return Result<IReadOnlyList<WagonDto>>.Success(wagons);

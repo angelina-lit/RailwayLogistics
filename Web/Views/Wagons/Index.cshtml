@@ -61,7 +61,19 @@
                     <label for="TrainFilter" class="form-label">Поезд</label>
                     <select name="TrainFilter" id="TrainFilter" class="form-select">
                         <option value="">Все поезда</option>
+                        @* Добавляем основные поезда напрямую в HTML чтобы избежать мелькания *@
+                        @{
+                            if (Model.SearchCriteria.AvailableTrains?.Any() == true)
+                            {
+                                foreach (var train in Model.SearchCriteria.AvailableTrains.OrderBy(t => t.Number))
+                                {
+                                    <option value="@train.Id" selected="@(Model.SearchCriteria.TrainFilter?.ToString() == train.Id.ToString())">@train.Number</option>
+                                }
+                            }
+                        }
                     </select>
+                    @* Сохраняем значение для восстановления в JavaScript *@
+                    <input type="hidden" id="SelectedTrainFilter" value="@(Model.SearchCriteria.TrainFilter?.ToString() ?? "")" />
                 </div>
                 <div class="col-lg-1 col-md-12">
                     <button type="submit" class="btn btn-accent w-100">
@@ -218,29 +230,94 @@ else if (!Model.HasSearched && !Model.HasError)
         });
     })();
 
-    // Train filter: populate from table data and filter rows
+    // Train filter: load from server and handle selection
     (function() {
-        const rows = document.querySelectorAll('.wagon-row');
         const trainSelect = document.getElementById('TrainFilter');
-        if (!trainSelect || !rows.length) return;
-        const trains = new Map();
-        rows.forEach(r => {
-            const tid = r.dataset.trainId;
-            const tn = r.dataset.trainNumber;
-            if (tid && tn) trains.set(tid, tn);
-        });
-        trains.forEach((name, id) => {
-            const opt = document.createElement('option');
-            opt.value = id;
-            opt.textContent = name;
-            trainSelect.appendChild(opt);
-        });
-        trainSelect.addEventListener('change', function() {
-            const val = this.value;
-            rows.forEach(r => {
-                if (!val || r.dataset.trainId === val) r.style.display = '';
-                else r.style.display = 'none';
+        const selectedTrainInput = document.getElementById('SelectedTrainFilter');
+        if (!trainSelect) return;
+
+        // Store current options to prevent flickering
+        let isLoaded = false;
+        let currentTrains = [];
+
+        // Load trains from server
+        async function loadTrains() {
+            if (isLoaded) return; // Prevent multiple loads
+            
+            // Check if trains are already loaded in HTML
+            if (trainSelect.options.length > 1) {
+                isLoaded = true;
+                currentTrains = Array.from(trainSelect.options).slice(1).map(opt => ({
+                    id: parseInt(opt.value),
+                    number: opt.textContent
+                }));
+                return;
+            }
+            
+            try {
+                // Show loading state
+                trainSelect.disabled = true;
+                trainSelect.style.opacity = '0.6';
+
+                const response = await fetch('/Wagons/GetTrains');
+                const trains = await response.json();
+                
+                // Store trains and mark as loaded
+                currentTrains = trains;
+                isLoaded = true;
+
+                // Update select without clearing first
+                updateTrainSelect();
+                
+                // Restore selected value from hidden field (ModelState)
+                const selectedValue = selectedTrainInput ? selectedTrainInput.value : '';
+                if (selectedValue) {
+                    trainSelect.value = selectedValue;
+                }
+            } catch (error) {
+                console.error('Failed to load trains:', error);
+            } finally {
+                trainSelect.disabled = false;
+                trainSelect.style.opacity = '1';
+            }
+        }
+
+        function updateTrainSelect() {
+            // Get current selected value
+            const currentValue = trainSelect.value;
+            
+            // Clear and rebuild options
+            trainSelect.innerHTML = '<option value="">Все поезда</option>';
+            
+            // Add train options
+            currentTrains.forEach(train => {
+                const opt = document.createElement('option');
+                opt.value = train.id;
+                opt.textContent = train.number;
+                trainSelect.appendChild(opt);
             });
+            
+            // Restore selection
+            if (currentValue) {
+                trainSelect.value = currentValue;
+            }
+        }
+
+        // Load trains on page load
+        loadTrains();
+
+        // Handle train selection change
+        trainSelect.addEventListener('change', function() {
+            // Update hidden field when selection changes
+            if (selectedTrainInput) {
+                selectedTrainInput.value = this.value;
+            }
+            
+            // Submit the form to trigger server-side search
+            const form = document.querySelector('form[asp-action="Search"]');
+            if (form) {
+                form.submit();
+            }
         });
     })();
 

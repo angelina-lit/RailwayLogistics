@@ -24,6 +24,7 @@ public class WagonApiClient : IWagonApiClient
         string timeZone, 
         int? stationId,
         int direction,
+        int? trainId = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -34,6 +35,8 @@ public class WagonApiClient : IWagonApiClient
             if (stationId.HasValue)
                 url += $"&stationId={stationId.Value}";
             url += $"&direction={direction}";
+            if (trainId.HasValue)
+                url += $"&trainId={trainId.Value}";
 
             _logger.LogInformation("Calling API: {Url}", url);
 

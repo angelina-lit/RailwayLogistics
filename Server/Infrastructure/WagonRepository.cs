@@ -25,6 +25,10 @@ public sealed class WagonRepository : IWagonRepository
   WHERE ee.""Type"" = 1
     AND (@stationId::int IS NULL OR k.""Id"" = @stationId)
     AND ee.""Time"" BETWEEN @startUtc AND @endUtc
+    AND (@trainId::int IS NULL OR EXISTS (
+      SELECT 1 FROM ""TrainWagon"" tw 
+      WHERE tw.""EpcId"" = ee.""IdEpc"" AND tw.""TrainId"" = @trainId
+    ))
 ),
 with_arrival AS (
   SELECT d.""IdEpc"",
@@ -52,6 +56,7 @@ LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
 WHERE e.""Type"" = 1
   AND TRIM(e.""Number"") <> '00000000'
   AND a.""ArrivalTime"" IS NOT NULL
+  AND (@trainId::int IS NULL OR tw.""TrainId"" = @trainId)
 ORDER BY a.""DepartureTime"";";
 
     private const string ArrivedSql = @"WITH arrivals AS (
@@ -64,6 +69,10 @@ ORDER BY a.""DepartureTime"";";
   WHERE ee.""Type"" = 0
     AND (@stationId::int IS NULL OR k.""Id"" = @stationId)
     AND ee.""Time"" BETWEEN @startUtc AND @endUtc
+    AND (@trainId::int IS NULL OR EXISTS (
+      SELECT 1 FROM ""TrainWagon"" tw 
+      WHERE tw.""EpcId"" = ee.""IdEpc"" AND tw.""TrainId"" = @trainId
+    ))
 )
 SELECT e.""Number"" AS ""InventoryNumber"",
        a.""ArrivalTime""   AS ""ArrivalTimeUtc"",
@@ -81,6 +90,7 @@ LEFT JOIN ""TrainWagon"" tw ON tw.""EpcId"" = a.""IdEpc""
 LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
 WHERE e.""Type"" = 1
   AND TRIM(e.""Number"") <> '00000000'
+  AND (@trainId::int IS NULL OR tw.""TrainId"" = @trainId)
 ORDER BY a.""ArrivalTime"";";
 
     private const string StationsSql = @"SELECT ""Id"", ""Name"" FROM ""Station"" WHERE ""Type"" <> 0 ORDER BY ""Name"";";
@@ -113,10 +123,17 @@ ORDER BY tw.""PositionInTrain"";";
         string timeZoneId,
         int? stationId,
         int direction,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? trainId = null)
     {
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
-        var parameters = new { startUtc, endUtc, timeZone = timeZoneId, stationId = stationId ?? (object)DBNull.Value };
+        var parameters = new { 
+            startUtc, 
+            endUtc, 
+            timeZone = timeZoneId, 
+            stationId = stationId ?? (object)DBNull.Value,
+            trainId = trainId ?? (object)DBNull.Value
+        };
 
         List<WagonRow> allRows;
 

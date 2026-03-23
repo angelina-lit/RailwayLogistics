@@ -19,6 +19,7 @@ public class WagonsController : Controller
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var stations = await LoadStationsAsync(cancellationToken);
+        var trains = await LoadTrainsAsync(cancellationToken);
 
         var viewModel = new WagonListViewModel
         {
@@ -27,7 +28,8 @@ public class WagonsController : Controller
                 StartDate = new DateTime(2024, 3, 1),
                 EndDate = new DateTime(2024, 3, 2),
                 TimeZone = "UTC",
-                AvailableStations = stations
+                AvailableStations = stations,
+                AvailableTrains = trains
             }
         };
 
@@ -37,10 +39,11 @@ public class WagonsController : Controller
     [HttpPost]
     public async Task<IActionResult> Search(WagonSearchViewModel searchModel, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Search called with StartDate={Start}, EndDate={End}, TimeZone={Tz}, StationId={StationId}, Direction={Direction}", 
-            searchModel.StartDate, searchModel.EndDate, searchModel.TimeZone, searchModel.StationId, searchModel.Direction);
+        _logger.LogInformation("Search called with StartDate={Start}, EndDate={End}, TimeZone={Tz}, StationId={StationId}, Direction={Direction}, TrainFilter={TrainFilter}", 
+            searchModel.StartDate, searchModel.EndDate, searchModel.TimeZone, searchModel.StationId, searchModel.Direction, searchModel.TrainFilter);
 
         searchModel.AvailableStations = await LoadStationsAsync(cancellationToken);
+        searchModel.AvailableTrains = await LoadTrainsAsync(cancellationToken);
 
         if (!ModelState.IsValid)
         {
@@ -75,6 +78,7 @@ public class WagonsController : Controller
             searchModel.TimeZone,
             searchModel.StationId,
             searchModel.Direction,
+            searchModel.TrainFilter,
             cancellationToken
         );
 
@@ -138,6 +142,38 @@ public class WagonsController : Controller
             }).ToList()
         };
         return Json(vm);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetTrains(CancellationToken cancellationToken)
+    {
+        var trains = await LoadTrainsAsync(cancellationToken);
+        return Json(trains);
+    }
+
+    private async Task<List<TrainOption>> LoadTrainsAsync(CancellationToken cancellationToken)
+    {
+        // Получаем все вагоны за период, чтобы извлечь уникальные поезда
+        var response = await _apiClient.GetWagonsAsync(
+            new DateTime(2024, 3, 1),
+            new DateTime(2024, 3, 2),
+            "UTC",
+            null,
+            0,
+            null,
+            cancellationToken);
+
+        if (!response.IsSuccess)
+            return new List<TrainOption>();
+
+        var uniqueTrains = response.Wagons
+            .Where(w => w.TrainId.HasValue && !string.IsNullOrEmpty(w.TrainNumber))
+            .GroupBy(w => new { w.TrainId!.Value, w.TrainNumber })
+            .Select(g => new TrainOption(g.Key.Value, g.Key.TrainNumber))
+            .OrderBy(t => t.Number)
+            .ToList();
+
+        return uniqueTrains;
     }
 
     private async Task<List<StationOption>> LoadStationsAsync(CancellationToken cancellationToken)

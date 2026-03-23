@@ -14,5 +14,6 @@ public interface IGetWagonsUseCase
         string? timeZoneId,
         int? stationId,
         int direction,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        int? trainId = null);
 }

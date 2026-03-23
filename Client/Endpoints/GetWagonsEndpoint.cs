@@ -26,6 +26,7 @@ internal sealed class GetWagonsEndpoint : IEndpoint
         string? tz,
         int? stationId,
         int? direction,
+        int? trainId,
         IGetWagonsQuery query,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
@@ -49,7 +50,8 @@ internal sealed class GetWagonsEndpoint : IEndpoint
                 endUtc,
                 timeZoneContext.PostgresId,
                 stationId,
-                direction ?? 0);
+                direction ?? 0,
+                trainId);
 
             var wagons = await query.ExecuteAsync(request, cancellationToken);
             var response = wagons
