@@ -188,10 +188,19 @@
         <div class="modal-content glass-card">
             <div class="modal-header border-0">
                 <h5 class="modal-title" id="trainModalLabel">Детали поезда</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-accent" id="editTrainBtn" onclick="editTrain()" style="display:none;">
+                        <i class="bi bi-pencil me-1"></i>Редактировать
+                    </button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
             </div>
             <div class="modal-body" id="trainModalBody">
                 <!-- Содержимое загружается динамически -->
+            </div>
+            <div class="modal-footer border-0" id="trainModalFooter" style="display:none;">
+                <button type="button" class="btn btn-secondary" onclick="cancelEdit()">Отмена</button>
+                <button type="button" class="btn btn-accent" onclick="saveTrainChanges()">Сохранить</button>
             </div>
         </div>
     </div>
@@ -308,9 +317,14 @@
         });
     })();
 
-    // Train detail modal
+    // Train detail modal - VERSION 2.0
     function showTrain(trainId) {
         const body = document.getElementById('trainModalBody');
+        const editBtn = document.getElementById('editTrainBtn');
+        
+        // Скрываем кнопку при загрузке
+        if (editBtn) editBtn.style.display = 'none';
+        
         body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-light" role="status"></div><div class="mt-2" style="opacity:0.6">Загрузка деталей...</div></div>';
         new bootstrap.Modal(document.getElementById('trainModal')).show();
 
@@ -327,39 +341,170 @@
                 (data.wagons || []).forEach(w => {
                     wagonRows += `<tr><td class="text-center"><strong>${w.positionInTrain}</strong></td><td><span class="badge-epc">${w.inventoryNumber}</span></td></tr>`;
                 });
+                window.currentTrainData = data;
+                
+                // Показываем кнопку редактирования в заголовке
+                const editButton = document.getElementById('editTrainBtn');
+                if (editButton) {
+                    editButton.style.display = 'block';
+                    console.log('Edit button shown in header');
+                }
                 body.innerHTML = `
-                    <div class="row mb-3">
-                        <div class="col-6">
-                            <span style="opacity:0.6">Номер поезда</span><br/>
-                            <span style="font-size:1.2rem; font-weight:600;">${data.number}</span>
+                    <div id="trainViewMode">
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <span style="opacity:0.6">Номер поезда</span><br/>
+                                <span style="font-size:1.2rem; font-weight:600;">${data.number}</span>
+                            </div>
+                            <div class="col-6">
+                                <span style="opacity:0.6">Станция</span><br/>
+                                <span class="badge-station">${data.stationName}</span>
+                            </div>
                         </div>
-                        <div class="col-6">
-                            <span style="opacity:0.6">Станция</span><br/>
-                            <span class="badge-station">${data.stationName}</span>
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <span style="opacity:0.6">Отправление (UTC)</span><br/><strong>${depUtc}</strong>
+                            </div>
+                            <div class="col-6">
+                                <span style="opacity:0.6">Прибытие (UTC)</span><br/><strong>${arrUtc}</strong>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <span style="opacity:0.6">Статус</span> &nbsp;<span class="stat-pill">${data.status === 1 ? 'Отправлен' : 'Прибыл'}</span>
+                        </div>
+                        <div class="mb-2">
+                            <span style="opacity:0.6">Вагоны в составе</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span>
+                        </div>
+                        <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
+                            <table class="data-table" style="margin:0">
+                                <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>
+                                <tbody>${wagonRows}</tbody>
+                            </table>
                         </div>
                     </div>
-                    <div class="row mb-3">
-                        <div class="col-6">
-                            <span style="opacity:0.6">Отправление (UTC)</span><br/><strong>${depUtc}</strong>
-                        </div>
-                        <div class="col-6">
-                            <span style="opacity:0.6">Прибытие (UTC)</span><br/><strong>${arrUtc}</strong>
-                        </div>
-                    </div>
-                    <div class="mb-2">
-                        <span style="opacity:0.6">Вагоны в составе</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span>
-                    </div>
-                    <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
-                        <table class="data-table" style="margin:0">
-                            <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>
-                            <tbody>${wagonRows}</tbody>
-                        </table>
+                    <div id="trainEditMode" style="display:none;">
+                        <!-- Форма редактирования будет добавлена динамически -->
                     </div>
                 `;
             })
             .catch(err => {
                 body.innerHTML = `<div class="text-center py-4" style="color:#f87171">Ошибка загрузки: ${err.message}</div>`;
             });
+    }
+
+    async function editTrain() {
+        try {
+            const data = window.currentTrainData;
+            if (!data) {
+                alert('Данные поезда не загружены');
+                return;
+            }
+
+            const editMode = document.getElementById('trainEditMode');
+            const viewMode = document.getElementById('trainViewMode');
+            const footer = document.getElementById('trainModalFooter');
+            const editBtn = document.getElementById('editTrainBtn');
+
+            // Загружаем список станций через API Gateway
+            const stationsResponse = await fetch('http://localhost:8080/api/stations');
+            if (!stationsResponse.ok) {
+                throw new Error('Не удалось загрузить список станций');
+            }
+            const stations = await stationsResponse.json();
+
+            const depUtc = data.departureTimeUtc && !data.departureTimeUtc.startsWith('0001') ? new Date(data.departureTimeUtc).toISOString().substring(0, 16) : '';
+            const arrUtc = data.arrivalTimeUtc && !data.arrivalTimeUtc.startsWith('0001') ? new Date(data.arrivalTimeUtc).toISOString().substring(0, 16) : '';
+
+            let stationOptions = '';
+            stations.forEach(s => {
+                stationOptions += `<option value="${s.id}" ${s.name === data.stationName ? 'selected' : ''}>${s.name}</option>`;
+            });
+
+        editMode.innerHTML = `
+            <div class="mb-3">
+                <label class="form-label">Номер поезда</label>
+                <input type="text" class="form-control" id="editTrainNumber" value="${data.number}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Станция</label>
+                <select class="form-select" id="editStationId">
+                    ${stationOptions}
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Отправление (UTC)</label>
+                <input type="datetime-local" class="form-control" id="editDepartureTimeUtc" value="${depUtc}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Прибытие (UTC)</label>
+                <input type="datetime-local" class="form-control" id="editArrivalTimeUtc" value="${arrUtc}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Статус</label>
+                <select class="form-select" id="editStatus">
+                    <option value="1" ${data.status === 1 ? 'selected' : ''}>Отправлен</option>
+                    <option value="2" ${data.status === 2 ? 'selected' : ''}>Прибыл</option>
+                </select>
+            </div>
+        `;
+
+            viewMode.style.display = 'none';
+            editMode.style.display = 'block';
+            footer.style.display = 'flex';
+            editBtn.style.display = 'none';
+        } catch (error) {
+            console.error('Error in editTrain:', error);
+            alert('Ошибка при открытии формы редактирования: ' + error.message);
+        }
+    }
+
+    function cancelEdit() {
+        const editMode = document.getElementById('trainEditMode');
+        const viewMode = document.getElementById('trainViewMode');
+        const footer = document.getElementById('trainModalFooter');
+        const editBtn = document.getElementById('editTrainBtn');
+
+        viewMode.style.display = 'block';
+        editMode.style.display = 'none';
+        footer.style.display = 'none';
+        editBtn.style.display = 'block';
+    }
+
+    async function saveTrainChanges() {
+        const data = window.currentTrainData;
+        const number = document.getElementById('editTrainNumber').value;
+        const stationId = parseInt(document.getElementById('editStationId').value);
+        const departureTimeUtc = document.getElementById('editDepartureTimeUtc').value;
+        const arrivalTimeUtc = document.getElementById('editArrivalTimeUtc').value;
+        const status = parseInt(document.getElementById('editStatus').value);
+
+        const request = {
+            number: number,
+            stationId: stationId,
+            departureTimeUtc: departureTimeUtc ? new Date(departureTimeUtc).toISOString() : null,
+            arrivalTimeUtc: arrivalTimeUtc ? new Date(arrivalTimeUtc).toISOString() : null,
+            status: status
+        };
+
+        try {
+            const response = await fetch(`/Trains/Update?id=${data.id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(request)
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                alert('Поезд успешно обновлен!');
+                bootstrap.Modal.getInstance(document.getElementById('trainModal')).hide();
+                location.reload();
+            } else {
+                alert('Ошибка обновления: ' + result.message);
+            }
+        } catch (err) {
+            alert('Ошибка: ' + err.message);
+        }
     }
 </script>
 

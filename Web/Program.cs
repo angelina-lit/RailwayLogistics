@@ -1,4 +1,5 @@
 using Station.Web.Services;
+using Station.Web.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +28,15 @@ builder.Services.AddHttpClient<ITrainApiClient, TrainApiClient>((serviceProvider
     client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
 });
 
+builder.Services.AddHttpClient<IAuthApiClient, AuthApiClient>((serviceProvider, client) =>
+{
+    var options = serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ApiClientOptions>>().Value;
+    
+    var baseUrl = builder.Configuration["API_BASE_URL"] ?? options.BaseUrl;
+    client.BaseAddress = new Uri(baseUrl);
+    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+});
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
@@ -37,6 +47,9 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
+
+// Проверка авторизации для всех страниц кроме Login/Register
+app.UseAuthenticationMiddleware();
 
 app.UseAuthorization();
 

@@ -18,6 +18,23 @@ public interface ITrainApiClient
     Task<List<StationOptionDto>> GetStationsAsync(CancellationToken cancellationToken);
     
     Task<List<TrainOption>> GetUniqueTrainsAsync(CancellationToken cancellationToken);
+
+    Task<UpdateTrainResponse> UpdateTrainAsync(int id, UpdateTrainRequest request, CancellationToken cancellationToken);
+}
+
+public class UpdateTrainRequest
+{
+    public string Number { get; set; } = string.Empty;
+    public int StationId { get; set; }
+    public DateTime? DepartureTimeUtc { get; set; }
+    public DateTime? ArrivalTimeUtc { get; set; }
+    public int Status { get; set; }
+}
+
+public class UpdateTrainResponse
+{
+    public bool Success { get; set; }
+    public string? Message { get; set; }
 }
 
 public class TrainListResponse

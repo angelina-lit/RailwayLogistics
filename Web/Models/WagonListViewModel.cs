@@ -29,8 +29,8 @@ public class TrainDetailViewModel
     public int Id { get; set; }
     public string Number { get; set; } = string.Empty;
     public string StationName { get; set; } = string.Empty;
-    public DateTime DepartureTimeUtc { get; set; }
-    public DateTime ArrivalTimeUtc { get; set; }
+    public DateTime? DepartureTimeUtc { get; set; }
+    public DateTime? ArrivalTimeUtc { get; set; }
     public int Status { get; set; }
     public int WagonCount { get; set; }
     public List<TrainWagonViewModel> Wagons { get; set; } = new();

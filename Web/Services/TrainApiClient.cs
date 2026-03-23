@@ -155,4 +155,42 @@ public class TrainApiClient : ITrainApiClient
             return new List<TrainOption>();
         }
     }
+
+    public async Task<UpdateTrainResponse> UpdateTrainAsync(int id, UpdateTrainRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await _httpClient.PutAsJsonAsync($"/api/trains/{id}", request, cancellationToken);
+            
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
+                _logger.LogError("Failed to update train {TrainId}. Status: {StatusCode}, Content: {Content}", 
+                    id, response.StatusCode, errorContent);
+                
+                return new UpdateTrainResponse
+                {
+                    Success = false,
+                    Message = $"Ошибка обновления: {response.StatusCode}"
+                };
+            }
+
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            var result = JsonSerializer.Deserialize<UpdateTrainResponse>(content, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+
+            return result ?? new UpdateTrainResponse { Success = false, Message = "Ошибка десериализации ответа" };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred while updating train {TrainId}", id);
+            return new UpdateTrainResponse
+            {
+                Success = false,
+                Message = ex.Message
+            };
+        }
+    }
 }

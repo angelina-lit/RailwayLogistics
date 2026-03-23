@@ -219,15 +219,34 @@
             </button>
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav ms-auto gap-1">
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="Trains" asp-action="Index"><i class="bi bi-train-front me-1"></i>Поезда</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="Wagons" asp-action="Index"><i class="bi bi-box-seam me-1"></i>Вагоны</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="Stations" asp-action="Index"><i class="bi bi-building me-1"></i>Станции</a>
-                    </li>
+                    @if (Context.Request.Cookies.ContainsKey("Username"))
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Trains" asp-action="Index"><i class="bi bi-train-front me-1"></i>Поезда</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Wagons" asp-action="Index"><i class="bi bi-box-seam me-1"></i>Вагоны</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Stations" asp-action="Index"><i class="bi bi-building me-1"></i>Станции</a>
+                        </li>
+                        <li class="nav-item">
+                            <span class="nav-link"><i class="bi bi-person-circle me-1"></i>@Context.Request.Cookies["Username"]</span>
+                        </li>
+                        <li class="nav-item">
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-link nav-link" style="border: none; background: none;">
+                                    <i class="bi bi-box-arrow-right me-1"></i>Выход
+                                </button>
+                            </form>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Account" asp-action="Login"><i class="bi bi-box-arrow-in-right me-1"></i>Вход</a>
+                        </li>
+                    }
                 </ul>
             </div>
         </div>

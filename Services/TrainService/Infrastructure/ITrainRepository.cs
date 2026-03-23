@@ -18,4 +18,13 @@ public interface ITrainRepository
     Task<IReadOnlyList<TrainWagonDto>> GetTrainWagonsAsync(int trainId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<(int Id, string Number)>> GetUniqueTrainsAsync(CancellationToken cancellationToken);
+
+    Task<bool> UpdateTrainAsync(
+        int trainId,
+        string number,
+        int stationId,
+        DateTime? departureTimeUtc,
+        DateTime? arrivalTimeUtc,
+        int status,
+        CancellationToken cancellationToken);
 }

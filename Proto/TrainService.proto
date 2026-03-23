@@ -60,8 +60,23 @@ message TrainOption {
   string number = 2;
 }
 
+message UpdateTrainRequest {
+  int32 id = 1;
+  string number = 2;
+  int32 station_id = 3;
+  google.protobuf.Timestamp departure_time_utc = 4;
+  google.protobuf.Timestamp arrival_time_utc = 5;
+  int32 status = 6;
+}
+
+message UpdateTrainResponse {
+  bool success = 1;
+  string message = 2;
+}
+
 service TrainService {
   rpc GetTrain(TrainRequest) returns (TrainDetail);
   rpc GetTrains(TrainsRequest) returns (TrainsResponse);
   rpc GetUniqueTrains(Empty) returns (UniqueTrainsResponse);
+  rpc UpdateTrain(UpdateTrainRequest) returns (UpdateTrainResponse);
 }

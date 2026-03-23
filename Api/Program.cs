@@ -53,6 +53,15 @@ builder.Services.AddGrpcClient<Station.Station.StationService.StationServiceClie
     channel.MaxSendMessageSize = 64 * 1024 * 1024;
 });
 
+builder.Services.AddGrpcClient<Station.Auth.AuthService.AuthServiceClient>(options =>
+{
+    options.Address = new Uri("http://localhost:5004");
+}).ConfigureChannel(channel =>
+{
+    channel.MaxReceiveMessageSize = 64 * 1024 * 1024;
+    channel.MaxSendMessageSize = 64 * 1024 * 1024;
+});
+
 builder.Services.AddScoped<IWagonGateway, GrpcWagonGateway>();
 builder.Services.AddScoped<IGetWagonsQuery, GetWagonsQuery>();
 builder.Services.AddSingleton<IEndpoint, GetWagonsEndpoint>();
@@ -61,6 +70,9 @@ builder.Services.AddSingleton<IEndpoint, GetTrainEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetStationDetailEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetTrainsEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetUniqueTrainsEndpoint>();
+builder.Services.AddSingleton<IEndpoint, LoginEndpoint>();
+builder.Services.AddSingleton<IEndpoint, RegisterEndpoint>();
+builder.Services.AddSingleton<IEndpoint, UpdateTrainEndpoint>();
 var app = builder.Build();
 
 app.UseSwagger();

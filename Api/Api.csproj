@@ -15,6 +15,9 @@
     <Protobuf Include="..\Proto\StationService.proto"
               Link="Protos\StationService.proto"
               GrpcServices="Client" />
+    <Protobuf Include="..\Proto\AuthService.proto"
+              Link="Protos\AuthService.proto"
+              GrpcServices="Client" />
   </ItemGroup>
 
   <ItemGroup>

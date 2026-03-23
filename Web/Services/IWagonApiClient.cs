@@ -33,8 +33,8 @@ public record TrainDetailDto(
     int Id,
     string Number,
     string StationName,
-    DateTime DepartureTimeUtc,
-    DateTime ArrivalTimeUtc,
+    DateTime? DepartureTimeUtc,
+    DateTime? ArrivalTimeUtc,
     int Status,
     int WagonCount,
     IReadOnlyList<TrainWagonDto> Wagons

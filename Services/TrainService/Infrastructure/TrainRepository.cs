@@ -107,4 +107,41 @@ ORDER BY t.""Number"";";
         var trains = await connection.QueryAsync<(int Id, string Number)>(cmd);
         return trains.ToList();
     }
+
+    public async Task<bool> UpdateTrainAsync(
+        int trainId,
+        string number,
+        int stationId,
+        DateTime? departureTimeUtc,
+        DateTime? arrivalTimeUtc,
+        int status,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        const string sql = @"
+            UPDATE ""Train""
+            SET ""Number"" = @number,
+                ""StationId"" = @stationId,
+                ""DepartureTimeUtc"" = @departureTimeUtc,
+                ""ArrivalTimeUtc"" = @arrivalTimeUtc,
+                ""Status"" = @status
+            WHERE ""Id"" = @trainId";
+
+        var parameters = new
+        {
+            trainId,
+            number,
+            stationId,
+            departureTimeUtc = departureTimeUtc ?? (object)DBNull.Value,
+            arrivalTimeUtc = arrivalTimeUtc ?? (object)DBNull.Value,
+            status
+        };
+
+        var cmd = new CommandDefinition(sql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        var rowsAffected = await connection.ExecuteAsync(cmd);
+
+        return rowsAffected > 0;
+    }
 }

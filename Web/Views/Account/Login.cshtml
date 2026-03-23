@@ -1,0 +1,57 @@
+@model Station.Web.Models.LoginViewModel
+@{
+    ViewData["Title"] = "Вход в систему";
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5">
+        <div class="glass-card">
+            <div class="glass-card-header">
+                <div class="icon-badge"><i class="bi bi-person-lock text-white"></i></div>
+                <h5>Вход в систему</h5>
+            </div>
+            <div class="glass-card-body">
+                @if (TempData["SuccessMessage"] != null)
+                {
+                    <div class="alert alert-success" role="alert">
+                        <i class="bi bi-check-circle me-2"></i>@TempData["SuccessMessage"]
+                    </div>
+                }
+
+                <form asp-action="Login" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                    
+                    <div class="mb-3">
+                        <label asp-for="Username" class="form-label"></label>
+                        <input asp-for="Username" class="form-control" placeholder="Введите имя пользователя" autofocus />
+                        <span asp-validation-for="Username" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label"></label>
+                        <input asp-for="Password" class="form-control" placeholder="Введите пароль" />
+                        <span asp-validation-for="Password" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3 form-check">
+                        <input asp-for="RememberMe" class="form-check-input" type="checkbox" />
+                        <label asp-for="RememberMe" class="form-check-label"></label>
+                    </div>
+
+                    <button type="submit" class="btn btn-accent w-100 mb-3">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Войти
+                    </button>
+
+                    <div class="text-center">
+                        <span style="color: var(--text-secondary);">Нет аккаунта?</span>
+                        <a asp-action="Register" class="text-decoration-none" style="color: var(--accent-hover);">Зарегистрироваться</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

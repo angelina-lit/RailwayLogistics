@@ -138,4 +138,48 @@ public class TrainServiceGrpc : Station.Train.TrainService.TrainServiceBase
 
         return response;
     }
+
+    public override async Task<UpdateTrainResponse> UpdateTrain(UpdateTrainRequest request, ServerCallContext context)
+    {
+        _logger.LogInformation("UpdateTrain called for TrainId={TrainId}", request.Id);
+
+        try
+        {
+            var departureUtc = request.DepartureTimeUtc?.ToDateTime();
+            var arrivalUtc = request.ArrivalTimeUtc?.ToDateTime();
+
+            var success = await _repository.UpdateTrainAsync(
+                request.Id,
+                request.Number,
+                request.StationId,
+                departureUtc,
+                arrivalUtc,
+                request.Status,
+                context.CancellationToken);
+
+            if (!success)
+            {
+                return new UpdateTrainResponse
+                {
+                    Success = false,
+                    Message = "Поезд не найден"
+                };
+            }
+
+            return new UpdateTrainResponse
+            {
+                Success = true,
+                Message = "Поезд успешно обновлен"
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating train {TrainId}", request.Id);
+            return new UpdateTrainResponse
+            {
+                Success = false,
+                Message = $"Ошибка обновления: {ex.Message}"
+            };
+        }
+    }
 }
