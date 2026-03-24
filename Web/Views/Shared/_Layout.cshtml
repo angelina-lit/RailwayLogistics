@@ -19,7 +19,13 @@
             --text-secondary: #94a3b8;
         }
         * { font-family: 'Inter', sans-serif; }
-        body { background: #0f0f1a; color: var(--text-primary); min-height: 100vh; }
+        body { 
+            background: #0f0f1a; 
+            color: var(--text-primary); 
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
         .navbar-custom {
             background: rgba(30, 30, 46, 0.8) !important;
             backdrop-filter: blur(20px);
@@ -40,7 +46,12 @@
         }
         .navbar-custom .nav-link:hover,
         .navbar-custom .nav-link.active { color: var(--text-primary) !important; }
-        .main-container { max-width: 1400px; margin: 0 auto; padding: 2rem 1.5rem; }
+        .main-container { 
+            max-width: 1400px; 
+            margin: 0 auto; 
+            padding: 2rem 1.5rem;
+            flex: 1;
+        }
         .glass-card {
             background: var(--surface);
             border: 1px solid var(--border);
@@ -200,7 +211,7 @@
             color: var(--text-secondary);
             font-size: 0.8rem;
             border-top: 1px solid var(--border);
-            margin-top: 3rem;
+            margin-top: auto;
         }
         .table-wrapper { max-height: 65vh; overflow-y: auto; border-radius: 0 0 16px 16px; }
         .table-wrapper::-webkit-scrollbar { width: 6px; }

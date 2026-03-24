@@ -171,11 +171,25 @@ else if (!Model.HasSearched && !Model.HasError)
 <div class="modal fade" id="wagonModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;">
-            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div class="modal-header border-0">
                 <h5 class="modal-title"><i class="bi bi-box-seam me-2"></i>Информация о вагоне</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body" id="wagonModalBody">
+            </div>
+            <div class="modal-footer border-0" id="wagonModalFooter">
+                <button type="button" class="btn btn-danger" id="deleteWagonBtn" onclick="deleteWagon()">
+                    <i class="bi bi-trash me-1"></i>Удалить
+                </button>
+                <button type="button" class="btn btn-accent" id="editWagonBtn" onclick="editWagon()">
+                    <i class="bi bi-pencil me-1"></i>Редактировать
+                </button>
+            </div>
+            <div class="modal-footer border-0" id="wagonEditFooter" style="display:none;">
+                <button type="button" class="btn btn-secondary" onclick="cancelEditWagon()">Отмена</button>
+                <button type="button" class="btn btn-accent" onclick="saveWagonChanges()">
+                    <i class="bi bi-check-lg me-1"></i>Сохранить
+                </button>
             </div>
         </div>
     </div>
@@ -309,16 +323,38 @@ else if (!Model.HasSearched && !Model.HasError)
         });
     })();
 
+    let currentWagonData = null;
+
     document.querySelectorAll('.wagon-row').forEach(row => {
         row.addEventListener('click', function () {
             const d = this.dataset;
-            const fmt = v => v || '—';
-            const evRu = d.event === 'Departed' ? 'Отправлен' : 'Прибыл';
-            let trainHtml = '<span style="opacity:0.4">Не привязан</span>';
-            if (d.trainId) {
-                trainHtml = `<a href="#" onclick="bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide(); showTrain(${d.trainId}); return false;" class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</a> &nbsp; Позиция: <strong>${d.position}</strong>`;
-            }
-            document.getElementById('wagonModalBody').innerHTML = `
+            currentWagonData = {
+                epc: d.epc,
+                station: d.station,
+                event: d.event,
+                trainId: d.trainId ? parseInt(d.trainId) : null,
+                trainNumber: d.trainNumber,
+                position: parseInt(d.position)
+            };
+            
+            showWagonView();
+            new bootstrap.Modal(document.getElementById('wagonModal')).show();
+        });
+    });
+
+    function showWagonView() {
+        if (!currentWagonData) return;
+        
+        const d = currentWagonData;
+        const fmt = v => v || '—';
+        const evRu = d.event === 'Departed' ? 'Отправлен' : 'Прибыл';
+        let trainHtml = '<span style="opacity:0.4">Не привязан</span>';
+        if (d.trainId) {
+            trainHtml = `<a href="#" onclick="bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide(); showTrain(${d.trainId}); return false;" class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</a> &nbsp; Позиция: <strong>${d.position}</strong>`;
+        }
+        
+        document.getElementById('wagonModalBody').innerHTML = `
+            <div id="wagonViewMode">
                 <div class="mb-3">
                     <div class="mb-2"><span style="opacity:0.6">Инвентарный номер (EPC)</span></div>
                     <div style="font-size:1.3rem; font-weight:600; font-family:monospace;">${d.epc}</div>
@@ -335,29 +371,119 @@ else if (!Model.HasSearched && !Model.HasError)
                         </span>
                     </div>
                 </div>
-                <div class="row mb-3">
-                    <div class="col-6">
-                        <span style="opacity:0.6">Отправление (UTC)</span><br/><strong>${fmt(d.depUtc)}</strong>
-                    </div>
-                    <div class="col-6">
-                        <span style="opacity:0.6">Отправление (местное)</span><br/><strong>${fmt(d.depLocal)}</strong>
-                    </div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-6">
-                        <span style="opacity:0.6">Прибытие (UTC)</span><br/><strong>${fmt(d.arrUtc)}</strong>
-                    </div>
-                    <div class="col-6">
-                        <span style="opacity:0.6">Прибытие (местное)</span><br/><strong>${fmt(d.arrLocal)}</strong>
-                    </div>
-                </div>
                 <div>
                     <span style="opacity:0.6">Поезд</span><br/>${trainHtml}
                 </div>
+            </div>
+            <div id="wagonEditMode" style="display:none;"></div>
+        `;
+        
+        const viewFooter = document.getElementById('wagonModalFooter');
+        const editFooter = document.getElementById('wagonEditFooter');
+        if (viewFooter) viewFooter.style.display = 'flex';
+        if (editFooter) editFooter.style.display = 'none';
+    }
+
+    async function editWagon() {
+        if (!currentWagonData) return;
+        
+        try {
+            // Загружаем список поездов
+            const trainsResponse = await fetch('/Wagons/GetTrains');
+            if (!trainsResponse.ok) throw new Error('Не удалось загрузить список поездов');
+            const trains = await trainsResponse.json();
+            
+            const trainOptions = trains.map(t => 
+                `<option value="${t.id}" ${currentWagonData.trainId === t.id ? 'selected' : ''}>${t.number}</option>`
+            ).join('');
+            
+            document.getElementById('wagonEditMode').innerHTML = `
+                <div class="mb-3">
+                    <label class="form-label">Поезд</label>
+                    <select id="editWagonTrainId" class="form-select">
+                        <option value="">Не привязан</option>
+                        ${trainOptions}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Позиция в поезде</label>
+                    <input type="number" id="editWagonPosition" class="form-control" value="${currentWagonData.position}" min="0" />
+                </div>
             `;
-            new bootstrap.Modal(document.getElementById('wagonModal')).show();
-        });
-    });
+            
+            document.getElementById('wagonViewMode').style.display = 'none';
+            document.getElementById('wagonEditMode').style.display = 'block';
+            document.getElementById('wagonModalFooter').style.display = 'none';
+            document.getElementById('wagonEditFooter').style.display = 'flex';
+        } catch (err) {
+            alert('Ошибка загрузки данных: ' + err.message);
+        }
+    }
+
+    function cancelEditWagon() {
+        document.getElementById('wagonViewMode').style.display = 'block';
+        document.getElementById('wagonEditMode').style.display = 'none';
+        document.getElementById('wagonModalFooter').style.display = 'flex';
+        document.getElementById('wagonEditFooter').style.display = 'none';
+    }
+
+    async function saveWagonChanges() {
+        if (!currentWagonData) return;
+        
+        const trainIdValue = document.getElementById('editWagonTrainId').value;
+        const position = parseInt(document.getElementById('editWagonPosition').value);
+        
+        const request = {
+            trainId: trainIdValue ? parseInt(trainIdValue) : null,
+            positionInTrain: position
+        };
+        
+        try {
+            const response = await fetch(`/Wagons/Update?inventoryNumber=${encodeURIComponent(currentWagonData.epc)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(request)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert('Вагон успешно обновлен!');
+                bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide();
+                location.reload(); // Перезагружаем страницу для обновления данных
+            } else {
+                alert('Ошибка обновления: ' + result.message);
+            }
+        } catch (err) {
+            alert('Ошибка: ' + err.message);
+        }
+    }
+
+    async function deleteWagon() {
+        if (!currentWagonData) return;
+        
+        if (!confirm(`Вы уверены, что хотите удалить вагон ${currentWagonData.epc}?`)) {
+            return;
+        }
+        
+        try {
+            const response = await fetch(`/Wagons/Delete?inventoryNumber=${encodeURIComponent(currentWagonData.epc)}`, {
+                method: 'POST'
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert('Вагон успешно удален!');
+                bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide();
+                location.reload(); // Перезагружаем страницу для обновления данных
+            } else {
+                alert('Ошибка удаления: ' + result.message);
+            }
+        } catch (err) {
+            alert('Ошибка: ' + err.message);
+        }
+    }
 
     function showTrain(trainId) {
         const body = document.getElementById('trainModalBody');

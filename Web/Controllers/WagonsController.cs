@@ -175,4 +175,28 @@ public class WagonsController : Controller
         var stations = await _apiClient.GetStationsAsync(cancellationToken);
         return stations.Select(s => new StationOption(s.Id, s.Name)).ToList();
     }
+
+    [HttpGet]
+    public async Task<IActionResult> Detail(string inventoryNumber, CancellationToken cancellationToken)
+    {
+        var wagon = await _apiClient.GetWagonAsync(inventoryNumber, cancellationToken);
+        if (wagon == null)
+            return Json(new { error = "Вагон не найден" });
+
+        return Json(wagon);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Update(string inventoryNumber, [FromBody] UpdateWagonRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _apiClient.UpdateWagonAsync(inventoryNumber, request, cancellationToken);
+        return Json(result);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Delete(string inventoryNumber, CancellationToken cancellationToken)
+    {
+        var result = await _apiClient.DeleteWagonAsync(inventoryNumber, cancellationToken);
+        return Json(result);
+    }
 }

@@ -88,6 +88,39 @@
     </div>
 </div>
 
+<!-- Привязанные поезда -->
+<div class="glass-card mb-4">
+    <div class="glass-card-header">
+        <div class="icon-badge"><i class="bi bi-train-front text-white"></i></div>
+        <h5>Привязанные поезда</h5>
+        <span class="stat-pill ms-auto" id="trainCount">
+            <i class="bi bi-train-front"></i>
+            <span id="trainCountText">Загрузка...</span>
+        </span>
+    </div>
+    <div class="table-wrapper" style="max-height: 400px;">
+        <table class="data-table" id="stationTrainsTable">
+            <thead>
+                <tr>
+                    <th>Номер поезда</th>
+                    <th>Отправление (UTC)</th>
+                    <th>Прибытие (UTC)</th>
+                    <th>Статус</th>
+                    <th>Вагоны</th>
+                </tr>
+            </thead>
+            <tbody id="stationTrainsBody">
+                <tr>
+                    <td colspan="5" class="text-center py-4">
+                        <div class="spinner-border spinner-border-sm text-light me-2" role="status"></div>
+                        Загрузка поездов...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <!-- Диаграммы -->
 <div class="row g-4 mb-4">
     <div class="col-lg-4">
@@ -147,6 +180,71 @@
 <script>
     const stationId = @Model.Id;
     let pieChart, barChart, lineChart, doughnutChart;
+
+    // Загружаем поезда при загрузке страницы
+    loadStationTrains();
+
+    function loadStationTrains() {
+        fetch(`/Stations/GetStationTrains?id=${stationId}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('stationTrainsBody').innerHTML = `
+                        <tr><td colspan="5" class="text-center py-4" style="opacity:0.6">
+                            <i class="bi bi-exclamation-triangle me-2"></i>${data.error}
+                        </td></tr>
+                    `;
+                    document.getElementById('trainCountText').textContent = '0';
+                    return;
+                }
+
+                if (!data || data.length === 0) {
+                    document.getElementById('stationTrainsBody').innerHTML = `
+                        <tr><td colspan="5" class="text-center py-4" style="opacity:0.6">
+                            <i class="bi bi-inbox me-2"></i>Нет привязанных поездов за последний месяц
+                        </td></tr>
+                    `;
+                    document.getElementById('trainCountText').textContent = '0';
+                    return;
+                }
+
+                document.getElementById('trainCountText').textContent = data.length;
+
+                const rows = data.map(train => {
+                    const depUtc = train.departureTimeUtc && !train.departureTimeUtc.startsWith('0001') 
+                        ? new Date(train.departureTimeUtc).toISOString().replace('T', ' ').substring(0, 19) 
+                        : '—';
+                    const arrUtc = train.arrivalTimeUtc && !train.arrivalTimeUtc.startsWith('0001') 
+                        ? new Date(train.arrivalTimeUtc).toISOString().replace('T', ' ').substring(0, 19) 
+                        : '—';
+                    
+                    const statusBadge = train.status === 1 
+                        ? '<span class="badge-departed"><i class="bi bi-arrow-up-right me-1"></i>Отправлен</span>'
+                        : '<span class="badge-arrived"><i class="bi bi-arrow-down-left me-1"></i>Прибыл</span>';
+
+                    return `
+                        <tr style="cursor:pointer" onclick="window.location.href='/Trains/Index'">
+                            <td><span class="badge-train"><i class="bi bi-train-front me-1"></i>${train.number}</span></td>
+                            <td>${depUtc}</td>
+                            <td>${arrUtc}</td>
+                            <td>${statusBadge}</td>
+                            <td><span class="stat-pill"><i class="bi bi-box-seam"></i> ${train.wagonCount}</span></td>
+                        </tr>
+                    `;
+                }).join('');
+
+                document.getElementById('stationTrainsBody').innerHTML = rows;
+            })
+            .catch(err => {
+                console.error('Error loading station trains:', err);
+                document.getElementById('stationTrainsBody').innerHTML = `
+                    <tr><td colspan="5" class="text-center py-4" style="color:#f87171">
+                        <i class="bi bi-exclamation-triangle me-2"></i>Ошибка загрузки: ${err.message}
+                    </td></tr>
+                `;
+                document.getElementById('trainCountText').textContent = '0';
+            });
+    }
 
     const chartColors = {
         departures: 'rgba(251, 191, 36, 0.85)',

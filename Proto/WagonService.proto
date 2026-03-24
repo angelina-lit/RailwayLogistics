@@ -31,6 +31,28 @@ message WagonList {
   repeated Wagon items = 1;
 }
 
+message GetWagonRequest {
+  string inventory_number = 1;
+}
+
+message UpdateWagonRequest {
+  string inventory_number = 1;
+  optional int32 train_id = 2;
+  int32 position_in_train = 3;
+}
+
+message DeleteWagonRequest {
+  string inventory_number = 1;
+}
+
+message WagonResponse {
+  bool success = 1;
+  string message = 2;
+}
+
 service WagonService {
   rpc GetWagons(PeriodRequest) returns (WagonList);
+  rpc GetWagon(GetWagonRequest) returns (Wagon);
+  rpc UpdateWagon(UpdateWagonRequest) returns (WagonResponse);
+  rpc DeleteWagon(DeleteWagonRequest) returns (WagonResponse);
 }

@@ -81,4 +81,104 @@ public class WagonServiceGrpc : Station.Wagon.WagonService.WagonServiceBase
         _logger.LogInformation("Returning {Count} wagons", response.Items.Count);
         return response;
     }
+
+    public override async Task<Station.Wagon.Wagon> GetWagon(GetWagonRequest request, ServerCallContext context)
+    {
+        _logger.LogInformation("GetWagon called for InventoryNumber={InventoryNumber}", request.InventoryNumber);
+
+        var wagon = await _repository.GetWagonAsync(request.InventoryNumber, context.CancellationToken);
+
+        if (wagon == null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, $"Wagon {request.InventoryNumber} not found"));
+        }
+
+        var result = new Station.Wagon.Wagon
+        {
+            InventoryNumber = wagon.InventoryNumber,
+            StationName = wagon.StationName,
+            EventType = wagon.EventType,
+            TrainNumber = wagon.TrainNumber,
+            PositionInTrain = wagon.PositionInTrain
+        };
+
+        if (wagon.TrainId.HasValue)
+        {
+            result.TrainId = wagon.TrainId.Value;
+        }
+
+        return result;
+    }
+
+    public override async Task<WagonResponse> UpdateWagon(UpdateWagonRequest request, ServerCallContext context)
+    {
+        _logger.LogInformation("UpdateWagon called for InventoryNumber={InventoryNumber}", request.InventoryNumber);
+
+        try
+        {
+            var success = await _repository.UpdateWagonAsync(
+                request.InventoryNumber,
+                request.HasTrainId ? request.TrainId : null,
+                request.PositionInTrain,
+                context.CancellationToken);
+
+            if (!success)
+            {
+                return new WagonResponse
+                {
+                    Success = false,
+                    Message = "Вагон не найден или не удалось обновить"
+                };
+            }
+
+            return new WagonResponse
+            {
+                Success = true,
+                Message = "Вагон успешно обновлен"
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating wagon {InventoryNumber}", request.InventoryNumber);
+            return new WagonResponse
+            {
+                Success = false,
+                Message = $"Ошибка обновления: {ex.Message}"
+            };
+        }
+    }
+
+    public override async Task<WagonResponse> DeleteWagon(DeleteWagonRequest request, ServerCallContext context)
+    {
+        _logger.LogInformation("DeleteWagon called for InventoryNumber={InventoryNumber}", request.InventoryNumber);
+
+        try
+        {
+            var success = await _repository.DeleteWagonAsync(request.InventoryNumber, context.CancellationToken);
+
+            if (!success)
+            {
+                return new WagonResponse
+                {
+                    Success = false,
+                    Message = "Вагон не найден"
+                };
+            }
+
+            return new WagonResponse
+            {
+                Success = true,
+                Message = "Вагон успешно удален"
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting wagon {InventoryNumber}", request.InventoryNumber);
+            return new WagonResponse
+            {
+                Success = false,
+                Message = $"Ошибка удаления: {ex.Message}"
+            };
+        }
+    }
 }

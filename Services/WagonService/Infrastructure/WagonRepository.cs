@@ -154,6 +154,81 @@ ORDER BY a.""ArrivalTime"";";
         return result;
     }
 
+    public async Task<WagonDto?> GetWagonAsync(string inventoryNumber, CancellationToken cancellationToken)
+    {
+        const string sql = @"
+            SELECT e.""Number"" AS ""InventoryNumber"",
+                   tw.""TrainId"",
+                   t.""Number"" AS ""TrainNumber"",
+                   COALESCE(tw.""PositionInTrain"", 0) AS ""PositionInTrain"",
+                   k.""Name"" AS ""StationName""
+            FROM ""Epc"" e
+            LEFT JOIN ""TrainWagon"" tw ON tw.""EpcId"" = e.""Id""
+            LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
+            LEFT JOIN ""Path"" p ON p.""IdStation"" = (
+                SELECT p2.""IdStation"" FROM ""EpcEvent"" ee2
+                JOIN ""Path"" p2 ON p2.""Id"" = ee2.""IdPath""
+                WHERE ee2.""IdEpc"" = e.""Id""
+                ORDER BY ee2.""Time"" DESC LIMIT 1
+            )
+            LEFT JOIN ""Station"" k ON k.""Id"" = p.""IdStation""
+            WHERE e.""Number"" = @inventoryNumber AND e.""Type"" = 1
+            LIMIT 1";
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        var cmd = new CommandDefinition(sql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        var row = await connection.QueryFirstOrDefaultAsync<WagonRow>(cmd);
+
+        if (row == null)
+            return null;
+
+        return new WagonDto(
+            row.InventoryNumber,
+            DateTime.MinValue,
+            DateTime.MinValue,
+            DateTime.MinValue,
+            DateTime.MinValue,
+            row.StationName ?? "",
+            "",
+            row.TrainId,
+            row.TrainNumber ?? "",
+            row.PositionInTrain);
+    }
+
+    public async Task<bool> UpdateWagonAsync(string inventoryNumber, int? trainId, int positionInTrain, CancellationToken cancellationToken)
+    {
+        const string sql = @"
+            UPDATE ""TrainWagon""
+            SET ""TrainId"" = @trainId,
+                ""PositionInTrain"" = @positionInTrain
+            WHERE ""EpcId"" = (SELECT ""Id"" FROM ""Epc"" WHERE ""Number"" = @inventoryNumber AND ""Type"" = 1)";
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        var cmd = new CommandDefinition(sql, new { inventoryNumber, trainId, positionInTrain }, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        var affected = await connection.ExecuteAsync(cmd);
+
+        return affected > 0;
+    }
+
+    public async Task<bool> DeleteWagonAsync(string inventoryNumber, CancellationToken cancellationToken)
+    {
+        const string sql = @"
+            DELETE FROM ""Epc""
+            WHERE ""Number"" = @inventoryNumber AND ""Type"" = 1";
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        var cmd = new CommandDefinition(sql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        var affected = await connection.ExecuteAsync(cmd);
+
+        return affected > 0;
+    }
+
     private class WagonRow
     {
         public string InventoryNumber { get; set; } = "";

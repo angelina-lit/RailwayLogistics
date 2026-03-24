@@ -12,4 +12,10 @@ public interface IWagonRepository
         int direction,
         CancellationToken cancellationToken,
         int? trainId = null);
+    
+    Task<WagonDto?> GetWagonAsync(string inventoryNumber, CancellationToken cancellationToken);
+    
+    Task<bool> UpdateWagonAsync(string inventoryNumber, int? trainId, int positionInTrain, CancellationToken cancellationToken);
+    
+    Task<bool> DeleteWagonAsync(string inventoryNumber, CancellationToken cancellationToken);
 }

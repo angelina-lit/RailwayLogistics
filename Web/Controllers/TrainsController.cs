@@ -170,7 +170,7 @@ public class TrainsController : Controller
     }
 
     [HttpPost]
-    public async Task<IActionResult> Update(int id, UpdateTrainRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateTrainRequest request, CancellationToken cancellationToken)
     {
         var result = await _apiClient.UpdateTrainAsync(id, request, cancellationToken);
         return Json(result);

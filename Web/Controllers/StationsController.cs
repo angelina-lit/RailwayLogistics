@@ -7,11 +7,13 @@ namespace Station.Web.Controllers;
 public class StationsController : Controller
 {
     private readonly IWagonApiClient _apiClient;
+    private readonly ITrainApiClient _trainApiClient;
     private readonly ILogger<StationsController> _logger;
 
-    public StationsController(IWagonApiClient apiClient, ILogger<StationsController> logger)
+    public StationsController(IWagonApiClient apiClient, ITrainApiClient trainApiClient, ILogger<StationsController> logger)
     {
         _apiClient = apiClient;
+        _trainApiClient = trainApiClient;
         _logger = logger;
     }
 
@@ -40,5 +42,46 @@ public class StationsController : Controller
             return Json(new { error = "Станция не найдена" });
 
         return Json(detail);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetStations(CancellationToken cancellationToken)
+    {
+        var stations = await _apiClient.GetStationsAsync(cancellationToken);
+        return Json(stations);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetStationTrains(int id, CancellationToken cancellationToken)
+    {
+        // Получаем поезда за последний месяц для данной станции
+        var endDate = DateTime.UtcNow;
+        var startDate = endDate.AddMonths(-1);
+        
+        var response = await _trainApiClient.GetTrainsAsync(
+            startDate,
+            endDate,
+            "UTC",
+            id, // stationId
+            null, // trainNumber
+            0, // status (все)
+            cancellationToken);
+
+        if (!response.IsSuccess)
+        {
+            return Json(new { error = response.ErrorMessage });
+        }
+
+        var trains = response.Trains.Select(t => new
+        {
+            t.Id,
+            t.Number,
+            t.DepartureTimeUtc,
+            t.ArrivalTimeUtc,
+            t.Status,
+            t.WagonCount
+        }).ToList();
+
+        return Json(trains);
     }
 }

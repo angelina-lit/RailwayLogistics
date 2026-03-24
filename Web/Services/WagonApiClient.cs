@@ -177,6 +177,78 @@ public class WagonApiClient : IWagonApiClient
         }
     }
 
+    public async Task<WagonDetailDto?> GetWagonAsync(string inventoryNumber, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await _httpClient.GetAsync($"/api/wagons/{inventoryNumber}", cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Failed to fetch wagon {InventoryNumber}: {StatusCode}", inventoryNumber, response.StatusCode);
+                return null;
+            }
+
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            return JsonSerializer.Deserialize<WagonDetailDto>(content, JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching wagon {InventoryNumber}", inventoryNumber);
+            return null;
+        }
+    }
+
+    public async Task<WagonUpdateResponse> UpdateWagonAsync(string inventoryNumber, UpdateWagonRequest request, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(request, JsonOptions);
+            var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.PutAsync($"/api/wagons/{inventoryNumber}", content, cancellationToken);
+            
+            var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Failed to update wagon {InventoryNumber}: {StatusCode}", inventoryNumber, response.StatusCode);
+                return new WagonUpdateResponse(false, $"Ошибка обновления: {response.StatusCode}");
+            }
+
+            var result = JsonSerializer.Deserialize<WagonUpdateResponse>(responseContent, JsonOptions);
+            return result ?? new WagonUpdateResponse(false, "Неизвестная ошибка");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating wagon {InventoryNumber}", inventoryNumber);
+            return new WagonUpdateResponse(false, $"Ошибка: {ex.Message}");
+        }
+    }
+
+    public async Task<WagonUpdateResponse> DeleteWagonAsync(string inventoryNumber, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await _httpClient.DeleteAsync($"/api/wagons/{inventoryNumber}", cancellationToken);
+            
+            var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Failed to delete wagon {InventoryNumber}: {StatusCode}", inventoryNumber, response.StatusCode);
+                return new WagonUpdateResponse(false, $"Ошибка удаления: {response.StatusCode}");
+            }
+
+            var result = JsonSerializer.Deserialize<WagonUpdateResponse>(responseContent, JsonOptions);
+            return result ?? new WagonUpdateResponse(false, "Неизвестная ошибка");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting wagon {InventoryNumber}", inventoryNumber);
+            return new WagonUpdateResponse(false, $"Ошибка: {ex.Message}");
+        }
+    }
+
     private record ApiWagon(
         string InventoryNumber,
         DateTime ArrivalTimeUtc,
