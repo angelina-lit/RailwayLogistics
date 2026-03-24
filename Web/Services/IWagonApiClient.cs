@@ -9,6 +9,8 @@ public interface IWagonApiClient
     Task<WagonDetailDto?> GetWagonAsync(string inventoryNumber, CancellationToken cancellationToken = default);
     Task<WagonUpdateResponse> UpdateWagonAsync(string inventoryNumber, UpdateWagonRequest request, CancellationToken cancellationToken = default);
     Task<WagonUpdateResponse> DeleteWagonAsync(string inventoryNumber, CancellationToken cancellationToken = default);
+    Task<WagonUpdateResponse> RemoveFromTrainAsync(string inventoryNumber, int trainId, CancellationToken cancellationToken = default);
+    Task<WagonUpdateResponse> CreateWagonAsync(string inventoryNumber, CancellationToken cancellationToken = default);
 }
 
 public record WagonApiResponse(

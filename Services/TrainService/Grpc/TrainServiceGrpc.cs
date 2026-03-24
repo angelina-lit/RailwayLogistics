@@ -182,4 +182,39 @@ public class TrainServiceGrpc : RailwayLogistics.Train.TrainService.TrainService
             };
         }
     }
+
+    public override async Task<CreateTrainResponse> CreateTrain(CreateTrainRequest request, ServerCallContext context)
+    {
+        _logger.LogInformation("CreateTrain called with Number={Number}", request.Number);
+
+        try
+        {
+            var departureUtc = request.DepartureTimeUtc != null ? request.DepartureTimeUtc.ToDateTime() : (DateTime?)null;
+            var arrivalUtc = request.ArrivalTimeUtc != null ? request.ArrivalTimeUtc.ToDateTime() : (DateTime?)null;
+
+            var id = await _repository.CreateTrainAsync(
+                request.Number,
+                request.StationId,
+                departureUtc,
+                arrivalUtc,
+                request.Status,
+                context.CancellationToken);
+
+            return new CreateTrainResponse
+            {
+                Success = true,
+                Message = "Поезд успешно создан",
+                Id = id
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating train");
+            return new CreateTrainResponse
+            {
+                Success = false,
+                Message = ex.Message
+            };
+        }
+    }
 }

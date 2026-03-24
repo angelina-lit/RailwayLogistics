@@ -7,11 +7,13 @@ namespace Web.Controllers;
 public class WagonsController : Controller
 {
     private readonly IWagonApiClient _apiClient;
+    private readonly ITrainApiClient _trainApiClient;
     private readonly ILogger<WagonsController> _logger;
 
-    public WagonsController(IWagonApiClient apiClient, ILogger<WagonsController> logger)
+    public WagonsController(IWagonApiClient apiClient, ITrainApiClient trainApiClient, ILogger<WagonsController> logger)
     {
         _apiClient = apiClient;
+        _trainApiClient = trainApiClient;
         _logger = logger;
     }
 
@@ -147,27 +149,7 @@ public class WagonsController : Controller
 
     private async Task<List<TrainOption>> LoadTrainsAsync(CancellationToken cancellationToken)
     {
-        // Получаем все вагоны за период, чтобы извлечь уникальные поезда
-        var response = await _apiClient.GetWagonsAsync(
-            new DateTime(2000, 1, 1),
-            new DateTime(2099, 12, 31),
-            "UTC",
-            null,
-            0,
-            null,
-            cancellationToken);
-
-        if (!response.IsSuccess)
-            return new List<TrainOption>();
-
-        var uniqueTrains = response.Wagons
-            .Where(w => w.TrainId.HasValue && !string.IsNullOrEmpty(w.TrainNumber))
-            .GroupBy(w => new { w.TrainId!.Value, w.TrainNumber })
-            .Select(g => new TrainOption(g.Key.Value, g.Key.TrainNumber))
-            .OrderBy(t => t.Number)
-            .ToList();
-
-        return uniqueTrains;
+        return await _trainApiClient.GetUniqueTrainsAsync(cancellationToken);
     }
 
     private async Task<List<StationOption>> LoadStationsAsync(CancellationToken cancellationToken)
@@ -199,4 +181,21 @@ public class WagonsController : Controller
         var result = await _apiClient.DeleteWagonAsync(inventoryNumber, cancellationToken);
         return Json(result);
     }
+
+    [HttpPost]
+    public async Task<IActionResult> RemoveFromTrain(string inventoryNumber, [FromBody] RemoveFromTrainRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _apiClient.RemoveFromTrainAsync(inventoryNumber, request.TrainId, cancellationToken);
+        return Json(result);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateWagonBody request, CancellationToken cancellationToken)
+    {
+        var result = await _apiClient.CreateWagonAsync(request.InventoryNumber, cancellationToken);
+        return Json(result);
+    }
 }
+
+public record RemoveFromTrainRequest(int TrainId);
+public record CreateWagonBody(string InventoryNumber);

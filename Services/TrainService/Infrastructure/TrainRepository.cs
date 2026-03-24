@@ -144,4 +144,33 @@ ORDER BY t.""Number"";";
 
         return rowsAffected > 0;
     }
+
+    public async Task<int> CreateTrainAsync(
+        string number,
+        int stationId,
+        DateTime? departureTimeUtc,
+        DateTime? arrivalTimeUtc,
+        int status,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        const string sql = @"
+            INSERT INTO ""Train"" (""Number"", ""StationId"", ""DepartureTimeUtc"", ""ArrivalTimeUtc"", ""Status"")
+            VALUES (@number, @stationId, @departureTimeUtc, @arrivalTimeUtc, @status)
+            RETURNING ""Id""";
+
+        var parameters = new
+        {
+            number,
+            stationId,
+            departureTimeUtc = departureTimeUtc ?? (object)DBNull.Value,
+            arrivalTimeUtc = arrivalTimeUtc ?? (object)DBNull.Value,
+            status
+        };
+
+        var cmd = new CommandDefinition(sql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken);
+        return await connection.ExecuteScalarAsync<int>(cmd);
+    }
 }

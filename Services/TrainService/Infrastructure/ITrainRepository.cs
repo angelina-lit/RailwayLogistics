@@ -27,4 +27,12 @@ public interface ITrainRepository
         DateTime? arrivalTimeUtc,
         int status,
         CancellationToken cancellationToken);
+
+    Task<int> CreateTrainAsync(
+        string number,
+        int stationId,
+        DateTime? departureTimeUtc,
+        DateTime? arrivalTimeUtc,
+        int status,
+        CancellationToken cancellationToken);
 }

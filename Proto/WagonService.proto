@@ -45,9 +45,18 @@ message DeleteWagonRequest {
   string inventory_number = 1;
 }
 
+message RemoveFromTrainRequest {
+  string inventory_number = 1;
+  int32 train_id = 2;
+}
+
 message WagonResponse {
   bool success = 1;
   string message = 2;
+}
+
+message CreateWagonRequest {
+  string inventory_number = 1;
 }
 
 service WagonService {
@@ -55,4 +64,6 @@ service WagonService {
   rpc GetWagon(GetWagonRequest) returns (Wagon);
   rpc UpdateWagon(UpdateWagonRequest) returns (WagonResponse);
   rpc DeleteWagon(DeleteWagonRequest) returns (WagonResponse);
+  rpc RemoveFromTrain(RemoveFromTrainRequest) returns (WagonResponse);
+  rpc CreateWagon(CreateWagonRequest) returns (WagonResponse);
 }

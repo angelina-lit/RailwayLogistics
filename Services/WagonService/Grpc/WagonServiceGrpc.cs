@@ -137,14 +137,14 @@ public class WagonServiceGrpc : RailwayLogistics.Wagon.WagonService.WagonService
                 Message = "Вагон успешно обновлен"
             };
         }
+        catch (InvalidOperationException ex)
+        {
+            return new WagonResponse { Success = false, Message = ex.Message };
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error updating wagon {InventoryNumber}", request.InventoryNumber);
-            return new WagonResponse
-            {
-                Success = false,
-                Message = $"Ошибка обновления: {ex.Message}"
-            };
+            return new WagonResponse { Success = false, Message = ex.Message };
         }
     }
 
@@ -174,11 +174,56 @@ public class WagonServiceGrpc : RailwayLogistics.Wagon.WagonService.WagonService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting wagon {InventoryNumber}", request.InventoryNumber);
+            return new WagonResponse { Success = false, Message = ex.Message };
+        }
+    }
+
+    public override async Task<WagonResponse> RemoveFromTrain(RemoveFromTrainRequest request, ServerCallContext context)
+    {
+        _logger.LogInformation("RemoveFromTrain called for InventoryNumber={InventoryNumber}, TrainId={TrainId}", request.InventoryNumber, request.TrainId);
+
+        try
+        {
+            var success = await _repository.RemoveFromTrainAsync(
+                request.InventoryNumber,
+                request.TrainId,
+                context.CancellationToken);
+
             return new WagonResponse
             {
-                Success = false,
-                Message = $"Ошибка удаления: {ex.Message}"
+                Success = success,
+                Message = success ? "Вагон удален из поезда" : "Вагон не найден в этом поезде"
             };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error removing wagon {InventoryNumber} from train {TrainId}", request.InventoryNumber, request.TrainId);
+            return new WagonResponse { Success = false, Message = ex.Message };
+        }
+    }
+
+    public override async Task<WagonResponse> CreateWagon(CreateWagonRequest request, ServerCallContext context)
+    {
+        _logger.LogInformation("CreateWagon called for InventoryNumber={InventoryNumber}", request.InventoryNumber);
+
+        try
+        {
+            var success = await _repository.CreateWagonAsync(request.InventoryNumber, context.CancellationToken);
+
+            return new WagonResponse
+            {
+                Success = success,
+                Message = success ? "Вагон успешно создан" : "Не удалось создать вагон"
+            };
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new WagonResponse { Success = false, Message = ex.Message };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating wagon {InventoryNumber}", request.InventoryNumber);
+            return new WagonResponse { Success = false, Message = ex.Message };
         }
     }
 }

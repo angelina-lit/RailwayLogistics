@@ -72,6 +72,11 @@
                         <i class="bi bi-search me-1"></i>Найти
                     </button>
                 </div>
+                <div class="col-lg-auto col-md-4 col-sm-12">
+                    <button type="button" class="btn btn-accent w-100" style="min-width: 140px; background: linear-gradient(135deg, #059669, #047857);" onclick="openCreateWagon()">
+                        <i class="bi bi-plus-lg me-1"></i>Новый вагон
+                    </button>
+                </div>
             </div>
         </form>
     </div>
@@ -115,15 +120,28 @@
                             data-train-number="@wagon.TrainNumber"
                             data-position="@wagon.PositionInTrain">
                             <td><span class="badge-epc">@wagon.Epc</span></td>
-                            <td><a href="#" class="badge-station station-link" data-station-name="@wagon.StationName" onclick="event.stopPropagation();">@wagon.StationName</a></td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(wagon.StationName))
+                                {
+                                    <a href="#" class="badge-station station-link" data-station-name="@wagon.StationName" onclick="event.stopPropagation();">@wagon.StationName</a>
+                                }
+                                else
+                                {
+                                    <span style="opacity:0.4">—</span>
+                                }
+                            </td>
                             <td>
                                 @if (wagon.EventType == "Departed")
                                 {
                                     <span class="badge-departed"><i class="bi bi-box-arrow-right me-1"></i>Отправлен</span>
                                 }
-                                else
+                                else if (wagon.EventType == "Arrived")
                                 {
                                     <span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Прибыл</span>
+                                }
+                                else
+                                {
+                                    <span style="opacity:0.4">—</span>
                                 }
                             </td>
                             <td>
@@ -205,6 +223,31 @@ else if (!Model.HasSearched && !Model.HasError)
             </div>
             <div class="modal-body" id="trainModalBody">
                 <div class="text-center py-4"><div class="spinner-border text-light" role="status"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно создания вагона -->
+<div class="modal fade" id="createWagonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;">
+            <div class="modal-header border-0">
+                <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Новый вагон</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="createWagonAlert" class="alert d-none mb-3" role="alert"></div>
+                <div class="mb-3">
+                    <label class="form-label">Инвентарный номер</label>
+                    <input type="text" class="form-control" id="newWagonNumber" placeholder="Например: 12345678">
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-accent" onclick="saveNewWagon()">
+                    <i class="bi bi-plus-lg me-1"></i>Создать
+                </button>
             </div>
         </div>
     </div>
@@ -344,18 +387,20 @@ else if (!Model.HasSearched && !Model.HasError)
 
     function showWagonView() {
         if (!currentWagonData) return;
-        
+
         const d = currentWagonData;
-        const fmt = v => v || '—';
-        const evRu = d.event === 'Departed' ? 'Отправлен' : 'Прибыл';
+        const evRu = d.event === 'Departed' ? 'Отправлен' : d.event === 'Arrived' ? 'Прибыл' : '—';
         let trainHtml = '<span style="opacity:0.4">Не привязан</span>';
         if (d.trainId) {
             trainHtml = `<span class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</span> &nbsp; Позиция: <strong>${d.position}</strong>`;
         }
-        
+
         document.getElementById('wagonModalBody').innerHTML = `
-            <div id="wagonSuccessAlert" class="alert alert-success d-none" role="alert">
+            <div id="wagonSuccessAlert" class="alert alert-success d-none mb-3" role="alert">
                 <i class="bi bi-check-circle me-2"></i><span id="wagonSuccessMessage"></span>
+            </div>
+            <div id="wagonErrorAlert" class="alert alert-danger d-none mb-3" role="alert">
+                <i class="bi bi-exclamation-triangle me-2"></i><span id="wagonErrorMessage"></span>
             </div>
             <div id="wagonViewMode">
                 <div class="mb-3">
@@ -365,13 +410,16 @@ else if (!Model.HasSearched && !Model.HasError)
                 <div class="row mb-3">
                     <div class="col-6">
                         <span style="opacity:0.6">Станция</span><br/>
-                        <span class="badge-station">${d.station}</span>
+                        ${d.station ? `<span class="badge-station">${d.station}</span>` : '<span style="opacity:0.4">—</span>'}
                     </div>
                     <div class="col-6">
                         <span style="opacity:0.6">Событие</span><br/>
-                        <span class="${d.event === 'Departed' ? 'badge-departed' : 'badge-arrived'}">
-                            <i class="bi ${d.event === 'Departed' ? 'bi-box-arrow-right' : 'bi-box-arrow-in-right'} me-1"></i>${evRu}
-                        </span>
+                        ${d.event === 'Departed'
+                            ? '<span class="badge-departed"><i class="bi bi-box-arrow-right me-1"></i>Отправлен</span>'
+                            : d.event === 'Arrived'
+                            ? '<span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Прибыл</span>'
+                            : '<span style="opacity:0.4">—</span>'
+                        }
                     </div>
                 </div>
                 <div>
@@ -380,10 +428,15 @@ else if (!Model.HasSearched && !Model.HasError)
             </div>
             <div id="wagonEditMode" style="display:none;"></div>
         `;
-        
+
         const viewFooter = document.getElementById('wagonModalFooter');
         const editFooter = document.getElementById('wagonEditFooter');
-        if (viewFooter) viewFooter.style.display = 'flex';
+        if (viewFooter) {
+            viewFooter.style.display = 'flex';
+            // Show/hide "remove from train" button depending on whether wagon is in a train
+            const removeBtn = document.getElementById('removeFromTrainBtn');
+            if (removeBtn) removeBtn.style.display = d.trainId ? 'inline-flex' : 'none';
+        }
         if (editFooter) editFooter.style.display = 'none';
     }
 
@@ -432,37 +485,76 @@ else if (!Model.HasSearched && !Model.HasError)
 
     async function saveWagonChanges() {
         if (!currentWagonData) return;
-        
+
         const trainIdValue = document.getElementById('editWagonTrainId').value;
         const position = parseInt(document.getElementById('editWagonPosition').value);
-        
+
         const request = {
             trainId: trainIdValue ? parseInt(trainIdValue) : null,
             positionInTrain: position
         };
-        
+
         try {
             const response = await fetch(`/Wagons/Update?inventoryNumber=${encodeURIComponent(currentWagonData.epc)}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(request)
             });
-            
+
             const result = await response.json();
-            
+
             if (result.success) {
+                currentWagonData.trainId = request.trainId;
+                currentWagonData.position = position;
                 cancelEditWagon();
-                const successAlert = document.getElementById('wagonSuccessAlert');
-                const successMsg = document.getElementById('wagonSuccessMessage');
-                if (successAlert && successMsg) {
-                    successMsg.textContent = 'Вагон успешно обновлен!';
-                    successAlert.classList.remove('d-none');
-                }
+                showAlert('success', 'Вагон успешно обновлен!');
             } else {
-                window.alert('Ошибка: ' + result.message);
+                showAlert('error', result.message);
             }
         } catch (err) {
-            alert('Ошибка: ' + err.message);
+            showAlert('error', err.message);
+        }
+    }
+
+    async function removeFromTrain() {
+        if (!currentWagonData || !currentWagonData.trainId) return;
+
+        if (!confirm(`Удалить вагон ${currentWagonData.epc} из поезда ${currentWagonData.trainNumber}? Позиции остальных вагонов будут пересчитаны.`)) return;
+
+        try {
+            const response = await fetch(`/Wagons/RemoveFromTrain?inventoryNumber=${encodeURIComponent(currentWagonData.epc)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ trainId: currentWagonData.trainId })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                currentWagonData.trainId = null;
+                currentWagonData.trainNumber = '';
+                currentWagonData.position = 0;
+                showWagonView();
+                showAlert('success', 'Вагон удален из поезда. Позиции пересчитаны.');
+            } else {
+                showAlert('error', result.message);
+            }
+        } catch (err) {
+            showAlert('error', err.message);
+        }
+    }
+
+    function showAlert(type, message) {
+        const successAlert = document.getElementById('wagonSuccessAlert');
+        const errorAlert = document.getElementById('wagonErrorAlert');
+        if (type === 'success') {
+            document.getElementById('wagonSuccessMessage').textContent = message;
+            successAlert?.classList.remove('d-none');
+            errorAlert?.classList.add('d-none');
+        } else {
+            document.getElementById('wagonErrorMessage').textContent = message;
+            errorAlert?.classList.remove('d-none');
+            successAlert?.classList.add('d-none');
         }
     }
 
@@ -489,6 +581,44 @@ else if (!Model.HasSearched && !Model.HasError)
             }
         } catch (err) {
             alert('Ошибка: ' + err.message);
+        }
+    }
+
+    function openCreateWagon() {
+        document.getElementById('newWagonNumber').value = '';
+        document.getElementById('createWagonAlert').className = 'alert d-none mb-3';
+        new bootstrap.Modal(document.getElementById('createWagonModal')).show();
+    }
+
+    async function saveNewWagon() {
+        const number = document.getElementById('newWagonNumber').value.trim();
+        const alertEl = document.getElementById('createWagonAlert');
+
+        if (!number) {
+            alertEl.className = 'alert alert-warning mb-3';
+            alertEl.textContent = 'Укажите инвентарный номер вагона';
+            return;
+        }
+
+        try {
+            const response = await fetch('/Wagons/Create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ inventoryNumber: number })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                bootstrap.Modal.getInstance(document.getElementById('createWagonModal')).hide();
+                location.reload();
+            } else {
+                alertEl.className = 'alert alert-danger mb-3';
+                alertEl.textContent = result.message || 'Ошибка создания';
+            }
+        } catch (err) {
+            alertEl.className = 'alert alert-danger mb-3';
+            alertEl.textContent = 'Ошибка: ' + err.message;
         }
     }
 

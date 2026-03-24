@@ -176,6 +176,13 @@ public class TrainsController : Controller
         return Json(result);
     }
 
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateTrainRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _apiClient.CreateTrainAsync(request, cancellationToken);
+        return Json(result);
+    }
+
     private async Task<List<StationOption>> LoadStationsAsync(CancellationToken cancellationToken)
     {
         var stations = await _apiClient.GetStationsAsync(cancellationToken);

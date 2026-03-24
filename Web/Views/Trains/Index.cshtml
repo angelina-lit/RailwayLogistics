@@ -73,6 +73,11 @@
                         <i class="bi bi-search me-1"></i>Найти
                     </button>
                 </div>
+                <div class="col-lg-auto col-md-4 col-sm-12">
+                    <button type="button" class="btn btn-accent w-100" style="min-width: 140px; background: linear-gradient(135deg, #059669, #047857);" onclick="openCreateTrain()">
+                        <i class="bi bi-plus-lg me-1"></i>Новый поезд
+                    </button>
+                </div>
             </div>
         </form>
     </div>
@@ -202,6 +207,52 @@
                 <button type="button" class="btn btn-secondary" onclick="cancelEdit()">Отмена</button>
                 <button type="button" class="btn btn-accent" onclick="saveTrainChanges()">
                     <i class="bi bi-check-lg me-1"></i>Сохранить
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно создания поезда -->
+<div class="modal fade" id="createTrainModal" tabindex="-1" aria-labelledby="createTrainModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content glass-card">
+            <div class="modal-header border-0">
+                <h5 class="modal-title" id="createTrainModalLabel"><i class="bi bi-plus-circle me-2"></i>Новый поезд</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="createTrainModalBody">
+                <div id="createTrainAlert" class="alert d-none mb-3" role="alert"></div>
+                <div class="mb-3">
+                    <label class="form-label">Номер поезда</label>
+                    <input type="text" class="form-control" id="newTrainNumber" placeholder="Например: 1001Э">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Станция</label>
+                    <select class="form-select" id="newTrainStationId">
+                        <option value="">— Выберите станцию —</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Статус</label>
+                    <select class="form-select" id="newTrainStatus">
+                        <option value="1">Отправлен</option>
+                        <option value="2">Прибыл</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Отправление (UTC)</label>
+                    <input type="datetime-local" class="form-control" id="newTrainDeparture">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Прибытие (UTC)</label>
+                    <input type="datetime-local" class="form-control" id="newTrainArrival">
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-accent" onclick="saveNewTrain()">
+                    <i class="bi bi-plus-lg me-1"></i>Создать
                 </button>
             </div>
         </div>
@@ -454,6 +505,12 @@
                     <option value="2" ${data.status === 2 ? 'selected' : ''}>Прибыл</option>
                 </select>
             </div>
+            <div class="mb-3">
+                <label class="form-label">Вагоны в составе</label>
+                <div id="editWagonsList">
+                    ${buildEditWagonsTable(data.wagons || [], data.id)}
+                </div>
+            </div>
         `;
 
             viewMode.style.display = 'none';
@@ -463,6 +520,57 @@
         } catch (error) {
             console.error('Error in editTrain:', error);
             alert('Ошибка при открытии формы редактирования: ' + error.message);
+        }
+    }
+
+    function buildEditWagonsTable(wagons, trainId) {
+        if (!wagons.length) return '<div style="opacity:0.5; font-size:0.85rem;">Нет вагонов</div>';
+        const rows = wagons.map(w => `
+            <tr>
+                <td class="text-center" style="width:60px"><strong>${w.positionInTrain}</strong></td>
+                <td><span class="badge-epc">${w.inventoryNumber}</span></td>
+                <td style="width:50px; text-align:right;">
+                    <button type="button" class="btn btn-sm btn-danger" style="padding:0.2rem 0.5rem; font-size:0.75rem;"
+                        onclick="removeWagonFromTrain('${w.inventoryNumber}', ${trainId})">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+        return `<table class="data-table no-row-hover" style="margin:0">
+            <thead><tr><th style="width:60px">Поз.</th><th>Инв. номер</th><th></th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    async function removeWagonFromTrain(inventoryNumber, trainId) {
+        if (!confirm(`Удалить вагон ${inventoryNumber} из поезда?`)) return;
+
+        try {
+            const response = await fetch(`/Wagons/RemoveFromTrain?inventoryNumber=${encodeURIComponent(inventoryNumber)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ trainId })
+            });
+
+            const result = await response.json();
+            if (!result.success) {
+                alert('Ошибка: ' + result.message);
+                return;
+            }
+
+            // Обновляем данные в памяти
+            window.currentTrainData.wagons = (window.currentTrainData.wagons || []).filter(w => w.inventoryNumber !== inventoryNumber);
+            // Пересчитываем позиции локально
+            window.currentTrainData.wagons.sort((a, b) => a.positionInTrain - b.positionInTrain)
+                .forEach((w, i) => w.positionInTrain = i + 1);
+            window.currentTrainData.wagonCount = window.currentTrainData.wagons.length;
+
+            // Перерисовываем таблицу вагонов в режиме редактирования
+            const wagonsList = document.getElementById('editWagonsList');
+            if (wagonsList) wagonsList.innerHTML = buildEditWagonsTable(window.currentTrainData.wagons, trainId);
+        } catch (err) {
+            alert('Ошибка: ' + err.message);
         }
     }
 
@@ -546,6 +654,84 @@
         `;
     }
 
+    async function openCreateTrain() {
+        // Load stations
+        const stationSelect = document.getElementById('newTrainStationId');
+        if (stationSelect.options.length <= 1) {
+            try {
+                const resp = await fetch('/Stations/GetStations');
+                const stations = await resp.json();
+                stations.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = s.name;
+                    stationSelect.appendChild(opt);
+                });
+            } catch (err) {
+                console.error('Failed to load stations:', err);
+            }
+        }
+
+        // Reset form
+        document.getElementById('newTrainNumber').value = '';
+        document.getElementById('newTrainDeparture').value = '';
+        document.getElementById('newTrainArrival').value = '';
+        document.getElementById('newTrainStatus').value = '1';
+        document.getElementById('createTrainAlert').className = 'alert d-none mb-3';
+
+        new bootstrap.Modal(document.getElementById('createTrainModal')).show();
+    }
+
+    async function saveNewTrain() {
+        const number = document.getElementById('newTrainNumber').value.trim();
+        const stationId = parseInt(document.getElementById('newTrainStationId').value);
+        const status = parseInt(document.getElementById('newTrainStatus').value);
+        const departure = document.getElementById('newTrainDeparture').value;
+        const arrival = document.getElementById('newTrainArrival').value;
+
+        const alertEl = document.getElementById('createTrainAlert');
+
+        if (!number) {
+            alertEl.className = 'alert alert-warning mb-3';
+            alertEl.textContent = 'Укажите номер поезда';
+            return;
+        }
+        if (!stationId) {
+            alertEl.className = 'alert alert-warning mb-3';
+            alertEl.textContent = 'Выберите станцию';
+            return;
+        }
+
+        const request = {
+            number,
+            stationId,
+            status,
+            departureTimeUtc: departure ? new Date(departure).toISOString() : null,
+            arrivalTimeUtc: arrival ? new Date(arrival).toISOString() : null
+        };
+
+        try {
+            const response = await fetch('/Trains/Create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(request)
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                bootstrap.Modal.getInstance(document.getElementById('createTrainModal')).hide();
+                location.reload();
+            } else {
+                alertEl.className = 'alert alert-danger mb-3';
+                alertEl.textContent = result.message || 'Ошибка создания';
+            }
+        } catch (err) {
+            alertEl.className = 'alert alert-danger mb-3';
+            alertEl.textContent = 'Ошибка: ' + err.message;
+        }
+    }
+
     async function saveTrainChanges() {
         const data = window.currentTrainData;
         const number = document.getElementById('editTrainNumber').value;
@@ -610,24 +796,6 @@
 </script>
 
 <style>
-.badge-active {
-    background: rgba(74, 222, 128, 0.15);
-    color: #4ade80;
-    padding: 0.25rem 0.75rem;
-    border-radius: 12px;
-    font-size: 0.8rem;
-    font-weight: 500;
-}
-
-.badge-completed {
-    background: rgba(251, 191, 36, 0.15);
-    color: #fbbf24;
-    padding: 0.25rem 0.75rem;
-    border-radius: 12px;
-    font-size: 0.8rem;
-    font-weight: 500;
-}
-
 .train-row:hover {
     background: rgba(99, 102, 241, 0.1);
 }

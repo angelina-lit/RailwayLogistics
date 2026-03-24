@@ -19,7 +19,7 @@ public sealed class WagonRepository : IWagonRepository
     AND (@stationId::int IS NULL OR k.""Id"" = @stationId)
     AND ee.""Time"" BETWEEN @startUtc AND @endUtc
     AND (@trainId::int IS NULL OR EXISTS (
-      SELECT 1 FROM ""TrainWagon"" tw 
+      SELECT 1 FROM ""TrainWagon"" tw
       WHERE tw.""EpcId"" = ee.""IdEpc"" AND tw.""TrainId"" = @trainId
     ))
 ),
@@ -33,19 +33,23 @@ with_arrival AS (
   FROM departures d
 )
 SELECT e.""Number"" AS ""InventoryNumber"",
-       a.""ArrivalTime""  AS ""ArrivalTimeUtc"",
-       a.""DepartureTime"" AS ""DepartureTimeUtc"",
-       (a.""ArrivalTime""  AT TIME ZONE @timeZone) AS ""ArrivalTimeLocal"",
-       (a.""DepartureTime"" AT TIME ZONE @timeZone) AS ""DepartureTimeLocal"",
-       a.""StationName"",
-       'Departed' AS ""EventType"",
+       COALESCE(t.""ArrivalTimeUtc"", a.""ArrivalTime"")    AS ""ArrivalTimeUtc"",
+       COALESCE(t.""DepartureTimeUtc"", a.""DepartureTime"") AS ""DepartureTimeUtc"",
+       COALESCE((t.""ArrivalTimeUtc"" AT TIME ZONE @timeZone),   (a.""ArrivalTime""   AT TIME ZONE @timeZone)) AS ""ArrivalTimeLocal"",
+       COALESCE((t.""DepartureTimeUtc"" AT TIME ZONE @timeZone), (a.""DepartureTime"" AT TIME ZONE @timeZone)) AS ""DepartureTimeLocal"",
+       COALESCE(ks.""Name"", a.""StationName"") AS ""StationName"",
+       CASE WHEN tw.""TrainId"" IS NOT NULL THEN (CASE WHEN t.""Status"" = 1 THEN 'Departed' ELSE 'Arrived' END) ELSE 'Departed' END AS ""EventType"",
        tw.""TrainId"",
        t.""Number"" AS ""TrainNumber"",
        COALESCE(tw.""PositionInTrain"", 0) AS ""PositionInTrain""
 FROM with_arrival a
 JOIN ""Epc"" e ON e.""Id"" = a.""IdEpc""
-LEFT JOIN ""TrainWagon"" tw ON tw.""EpcId"" = a.""IdEpc""
+LEFT JOIN LATERAL (
+  SELECT tw2.""TrainId"", tw2.""PositionInTrain"" FROM ""TrainWagon"" tw2
+  WHERE tw2.""EpcId"" = a.""IdEpc"" ORDER BY tw2.""TrainId"" LIMIT 1
+) tw ON true
 LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
+LEFT JOIN ""Station"" ks ON ks.""Id"" = t.""StationId""
 WHERE e.""Type"" = 1
   AND TRIM(e.""Number"") <> '00000000'
   AND a.""ArrivalTime"" IS NOT NULL
@@ -63,28 +67,56 @@ ORDER BY a.""DepartureTime"";";
     AND (@stationId::int IS NULL OR k.""Id"" = @stationId)
     AND ee.""Time"" BETWEEN @startUtc AND @endUtc
     AND (@trainId::int IS NULL OR EXISTS (
-      SELECT 1 FROM ""TrainWagon"" tw 
+      SELECT 1 FROM ""TrainWagon"" tw
       WHERE tw.""EpcId"" = ee.""IdEpc"" AND tw.""TrainId"" = @trainId
     ))
 )
 SELECT e.""Number"" AS ""InventoryNumber"",
-       a.""ArrivalTime""   AS ""ArrivalTimeUtc"",
-       NULL::timestamp     AS ""DepartureTimeUtc"",
-       (a.""ArrivalTime"" AT TIME ZONE @timeZone) AS ""ArrivalTimeLocal"",
-       NULL::timestamp     AS ""DepartureTimeLocal"",
-       a.""StationName"",
-       'Arrived' AS ""EventType"",
+       COALESCE(t.""ArrivalTimeUtc"",    a.""ArrivalTime"")    AS ""ArrivalTimeUtc"",
+       t.""DepartureTimeUtc""                                   AS ""DepartureTimeUtc"",
+       COALESCE((t.""ArrivalTimeUtc"" AT TIME ZONE @timeZone), (a.""ArrivalTime"" AT TIME ZONE @timeZone)) AS ""ArrivalTimeLocal"",
+       (t.""DepartureTimeUtc"" AT TIME ZONE @timeZone)         AS ""DepartureTimeLocal"",
+       COALESCE(ks.""Name"", a.""StationName"") AS ""StationName"",
+       CASE WHEN tw.""TrainId"" IS NOT NULL THEN (CASE WHEN t.""Status"" = 1 THEN 'Departed' ELSE 'Arrived' END) ELSE 'Arrived' END AS ""EventType"",
        tw.""TrainId"",
        t.""Number"" AS ""TrainNumber"",
        COALESCE(tw.""PositionInTrain"", 0) AS ""PositionInTrain""
 FROM arrivals a
 JOIN ""Epc"" e ON e.""Id"" = a.""IdEpc""
-LEFT JOIN ""TrainWagon"" tw ON tw.""EpcId"" = a.""IdEpc""
+LEFT JOIN LATERAL (
+  SELECT tw2.""TrainId"", tw2.""PositionInTrain"" FROM ""TrainWagon"" tw2
+  WHERE tw2.""EpcId"" = a.""IdEpc"" ORDER BY tw2.""TrainId"" LIMIT 1
+) tw ON true
 LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
+LEFT JOIN ""Station"" ks ON ks.""Id"" = t.""StationId""
 WHERE e.""Type"" = 1
   AND TRIM(e.""Number"") <> '00000000'
   AND (@trainId::int IS NULL OR tw.""TrainId"" = @trainId)
 ORDER BY a.""ArrivalTime"";";
+
+    private const string NoEventsSql = @"
+SELECT e.""Number"" AS ""InventoryNumber"",
+       NULL::timestamp AS ""ArrivalTimeUtc"",
+       NULL::timestamp AS ""DepartureTimeUtc"",
+       NULL::timestamp AS ""ArrivalTimeLocal"",
+       NULL::timestamp AS ""DepartureTimeLocal"",
+       COALESCE(ks.""Name"", '') AS ""StationName"",
+       'None' AS ""EventType"",
+       tw.""TrainId"",
+       t.""Number"" AS ""TrainNumber"",
+       COALESCE(tw.""PositionInTrain"", 0) AS ""PositionInTrain""
+FROM ""Epc"" e
+LEFT JOIN LATERAL (
+  SELECT tw2.""TrainId"", tw2.""PositionInTrain"" FROM ""TrainWagon"" tw2
+  WHERE tw2.""EpcId"" = e.""Id"" ORDER BY tw2.""TrainId"" LIMIT 1
+) tw ON true
+LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
+LEFT JOIN ""Station"" ks ON ks.""Id"" = t.""StationId""
+WHERE e.""Type"" = 1
+  AND TRIM(e.""Number"") <> '00000000'
+  AND NOT EXISTS (SELECT 1 FROM ""EpcEvent"" ee WHERE ee.""IdEpc"" = e.""Id"")
+  AND (@stationId::int IS NULL)
+  AND (@trainId::int IS NULL OR tw.""TrainId"" = @trainId)";
 
     private readonly ILogger<WagonRepository> _logger;
     private readonly string _connectionString;
@@ -106,11 +138,11 @@ ORDER BY a.""ArrivalTime"";";
     {
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
-        
-        var parameters = new { 
-            startUtc, 
-            endUtc, 
-            timeZone = timeZoneId, 
+
+        var parameters = new {
+            startUtc,
+            endUtc,
+            timeZone = timeZoneId,
             stationId = stationId ?? (object)DBNull.Value,
             trainId = trainId ?? (object)DBNull.Value
         };
@@ -131,12 +163,17 @@ ORDER BY a.""ArrivalTime"";";
         {
             var cmdDep = new CommandDefinition(DepartedSql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken);
             var cmdArr = new CommandDefinition(ArrivedSql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken);
+            var cmdNone = new CommandDefinition(NoEventsSql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken);
             var departed = await connection.QueryAsync<WagonRow>(cmdDep);
             var arrived = await connection.QueryAsync<WagonRow>(cmdArr);
-            allRows = departed.Concat(arrived).ToList();
+            var noEvents = await connection.QueryAsync<WagonRow>(cmdNone);
+            allRows = departed.Concat(arrived).Concat(noEvents).ToList();
         }
 
+        // Для каждого вагона оставляем только последнее событие по времени
         var result = allRows
+            .GroupBy(row => row.InventoryNumber)
+            .Select(g => g.OrderByDescending(r => r.DepartureTimeUtc ?? r.ArrivalTimeUtc ?? DateTime.MinValue).First())
             .Select(row => new WagonDto(
                 row.InventoryNumber,
                 row.ArrivalTimeUtc.HasValue ? DateTime.SpecifyKind(row.ArrivalTimeUtc.Value, DateTimeKind.Utc) : DateTime.MinValue,
@@ -163,7 +200,10 @@ ORDER BY a.""ArrivalTime"";";
                    COALESCE(tw.""PositionInTrain"", 0) AS ""PositionInTrain"",
                    k.""Name"" AS ""StationName""
             FROM ""Epc"" e
-            LEFT JOIN ""TrainWagon"" tw ON tw.""EpcId"" = e.""Id""
+            LEFT JOIN LATERAL (
+              SELECT tw2.""TrainId"", tw2.""PositionInTrain"" FROM ""TrainWagon"" tw2
+              WHERE tw2.""EpcId"" = e.""Id"" ORDER BY tw2.""TrainId"" LIMIT 1
+            ) tw ON true
             LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
             LEFT JOIN ""Path"" p ON p.""IdStation"" = (
                 SELECT p2.""IdStation"" FROM ""EpcEvent"" ee2
@@ -199,30 +239,43 @@ ORDER BY a.""ArrivalTime"";";
 
     public async Task<bool> UpdateWagonAsync(string inventoryNumber, int? trainId, int positionInTrain, CancellationToken cancellationToken)
     {
-        const string updateSql = @"
-            UPDATE ""TrainWagon""
-            SET ""TrainId"" = COALESCE(@trainId, ""TrainId""),
-                ""PositionInTrain"" = @positionInTrain
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        // Check if position is taken by another wagon in this train
+        if (trainId.HasValue)
+        {
+            const string checkSql = @"
+                SELECT e.""Number"" FROM ""TrainWagon"" tw
+                JOIN ""Epc"" e ON e.""Id"" = tw.""EpcId"" AND e.""Type"" = 1
+                WHERE tw.""TrainId"" = @trainId AND tw.""PositionInTrain"" = @positionInTrain
+                AND e.""Number"" != @inventoryNumber
+                LIMIT 1";
+            var existing = await connection.QueryFirstOrDefaultAsync<string>(
+                new CommandDefinition(checkSql, new { trainId, positionInTrain, inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+            if (existing != null)
+                throw new InvalidOperationException($"Позиция {positionInTrain} уже занята вагоном {existing} в этом поезде");
+        }
+
+        // Delete existing TrainWagon row (removes duplicates and old assignment)
+        const string deleteSql = @"
+            DELETE FROM ""TrainWagon""
             WHERE ""EpcId"" = (SELECT ""Id"" FROM ""Epc"" WHERE ""Number"" = @inventoryNumber AND ""Type"" = 1)";
 
+        await connection.ExecuteAsync(
+            new CommandDefinition(deleteSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        if (!trainId.HasValue)
+            return true; // Removed from train
+
+        // Insert new assignment
         const string insertSql = @"
             INSERT INTO ""TrainWagon"" (""EpcId"", ""TrainId"", ""PositionInTrain"")
             SELECT ""Id"", @trainId, @positionInTrain FROM ""Epc""
             WHERE ""Number"" = @inventoryNumber AND ""Type"" = 1";
 
-        await using var connection = new NpgsqlConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken);
-
-        var parameters = new { inventoryNumber, trainId, positionInTrain };
-
-        var updated = await connection.ExecuteAsync(
-            new CommandDefinition(updateSql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken));
-
-        if (updated > 0)
-            return true;
-
         var inserted = await connection.ExecuteAsync(
-            new CommandDefinition(insertSql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken));
+            new CommandDefinition(insertSql, new { inventoryNumber, trainId, positionInTrain }, commandType: CommandType.Text, cancellationToken: cancellationToken));
 
         return inserted > 0;
     }
@@ -240,6 +293,69 @@ ORDER BY a.""ArrivalTime"";";
         var affected = await connection.ExecuteAsync(cmd);
 
         return affected > 0;
+    }
+
+    public async Task<bool> RemoveFromTrainAsync(string inventoryNumber, int trainId, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        // Delete the TrainWagon row for this wagon
+        const string deleteSql = @"
+            DELETE FROM ""TrainWagon""
+            WHERE ""EpcId"" = (SELECT ""Id"" FROM ""Epc"" WHERE ""Number"" = @inventoryNumber AND ""Type"" = 1)
+            AND ""TrainId"" = @trainId";
+
+        var deleted = await connection.ExecuteAsync(
+            new CommandDefinition(deleteSql, new { inventoryNumber, trainId }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        if (deleted == 0)
+            return false;
+
+        // Reorder remaining wagons in this train sequentially (1, 2, 3...)
+        const string reorderSql = @"
+            WITH ranked AS (
+              SELECT ""EpcId"", ROW_NUMBER() OVER (ORDER BY ""PositionInTrain"") AS new_pos
+              FROM ""TrainWagon"" WHERE ""TrainId"" = @trainId
+            )
+            UPDATE ""TrainWagon"" tw
+            SET ""PositionInTrain"" = r.new_pos
+            FROM ranked r
+            WHERE tw.""EpcId"" = r.""EpcId"" AND tw.""TrainId"" = @trainId";
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(reorderSql, new { trainId }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        return true;
+    }
+
+    public async Task<bool> CreateWagonAsync(string inventoryNumber, CancellationToken cancellationToken)
+    {
+        inventoryNumber = inventoryNumber.Trim();
+
+        if (inventoryNumber.Length > 8)
+            throw new InvalidOperationException($"Инвентарный номер не может быть длиннее 8 символов (введено {inventoryNumber.Length})");
+        if (inventoryNumber.Length == 0)
+            throw new InvalidOperationException("Инвентарный номер не может быть пустым");
+
+        const string checkSql = @"SELECT COUNT(*) FROM ""Epc"" WHERE TRIM(""Number"") = @inventoryNumber AND ""Type"" = 1";
+        const string insertSql = @"
+            INSERT INTO ""Epc"" (""Id"", ""Number"", ""Type"")
+            VALUES ((SELECT COALESCE(MAX(""Id""), 0) + 1 FROM ""Epc""), RPAD(@inventoryNumber, 8), 1)";
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        var exists = await connection.ExecuteScalarAsync<long>(
+            new CommandDefinition(checkSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        if (exists > 0)
+            throw new InvalidOperationException($"Вагон с номером {inventoryNumber} уже существует");
+
+        var inserted = await connection.ExecuteAsync(
+            new CommandDefinition(insertSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        return inserted > 0;
     }
 
     private class WagonRow

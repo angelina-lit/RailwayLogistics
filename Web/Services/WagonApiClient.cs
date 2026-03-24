@@ -249,6 +249,53 @@ public class WagonApiClient : IWagonApiClient
         }
     }
 
+    public async Task<WagonUpdateResponse> RemoveFromTrainAsync(string inventoryNumber, int trainId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(new { trainId }, JsonOptions);
+            var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.PostAsync($"/api/wagons/{inventoryNumber}/remove-from-train", content, cancellationToken);
+
+            var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var result = JsonSerializer.Deserialize<WagonUpdateResponse>(responseContent, JsonOptions);
+
+            if (!response.IsSuccessStatusCode)
+                return new WagonUpdateResponse(false, result?.Message ?? $"Ошибка: {response.StatusCode}");
+
+            return result ?? new WagonUpdateResponse(false, "Неизвестная ошибка");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error removing wagon {InventoryNumber} from train", inventoryNumber);
+            return new WagonUpdateResponse(false, ex.Message);
+        }
+    }
+
+    public async Task<WagonUpdateResponse> CreateWagonAsync(string inventoryNumber, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(new { inventoryNumber }, JsonOptions);
+            var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.PostAsync("/api/wagons", content, cancellationToken);
+            var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var result = JsonSerializer.Deserialize<WagonUpdateResponse>(responseContent, JsonOptions);
+
+            if (!response.IsSuccessStatusCode)
+                return new WagonUpdateResponse(false, result?.Message ?? $"Ошибка: {response.StatusCode}");
+
+            return result ?? new WagonUpdateResponse(false, "Неизвестная ошибка");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating wagon {InventoryNumber}", inventoryNumber);
+            return new WagonUpdateResponse(false, ex.Message);
+        }
+    }
+
     private record ApiWagon(
         string InventoryNumber,
         DateTime ArrivalTimeUtc,

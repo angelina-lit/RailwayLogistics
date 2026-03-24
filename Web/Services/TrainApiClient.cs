@@ -193,4 +193,32 @@ public class TrainApiClient : ITrainApiClient
             };
         }
     }
+
+    public async Task<CreateTrainResponse> CreateTrainAsync(CreateTrainRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await _httpClient.PostAsJsonAsync("/api/trains", request, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
+                _logger.LogError("Failed to create train. Status: {StatusCode}, Content: {Content}",
+                    response.StatusCode, errorContent);
+                return new CreateTrainResponse { Success = false, Message = $"Ошибка: {response.StatusCode}" };
+            }
+
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            var result = System.Text.Json.JsonSerializer.Deserialize<CreateTrainResponse>(content, new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+            return result ?? new CreateTrainResponse { Success = false, Message = "Ошибка десериализации" };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred while creating train");
+            return new CreateTrainResponse { Success = false, Message = ex.Message };
+        }
+    }
 }
