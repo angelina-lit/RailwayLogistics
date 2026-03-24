@@ -57,7 +57,7 @@
    ```
 4. Запустите Web UI (терминал 6):
    ```bash
-   dotnet run --project Web/RailwayLogistics.Web.csproj
+   dotnet run --project Web/Web.csproj
    ```
 
 ### Доступные интерфейсы

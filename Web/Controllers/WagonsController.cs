@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using RailwayLogistics.Web.Models;
-using RailwayLogistics.Web.Services;
+using Web.Models;
+using Web.Services;
 
-namespace RailwayLogistics.Web.Controllers;
+namespace Web.Controllers;
 
 public class WagonsController : Controller
 {
@@ -149,8 +149,8 @@ public class WagonsController : Controller
     {
         // Получаем все вагоны за период, чтобы извлечь уникальные поезда
         var response = await _apiClient.GetWagonsAsync(
-            new DateTime(2024, 3, 1),
-            new DateTime(2024, 3, 2),
+            new DateTime(2000, 1, 1),
+            new DateTime(2099, 12, 31),
             "UTC",
             null,
             0,

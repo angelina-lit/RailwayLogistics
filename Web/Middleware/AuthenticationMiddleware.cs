@@ -1,4 +1,4 @@
-namespace RailwayLogistics.Web.Middleware;
+namespace Web.Middleware;
 
 public class AuthenticationMiddleware
 {

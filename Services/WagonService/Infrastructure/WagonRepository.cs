@@ -199,19 +199,32 @@ ORDER BY a.""ArrivalTime"";";
 
     public async Task<bool> UpdateWagonAsync(string inventoryNumber, int? trainId, int positionInTrain, CancellationToken cancellationToken)
     {
-        const string sql = @"
+        const string updateSql = @"
             UPDATE ""TrainWagon""
-            SET ""TrainId"" = @trainId,
+            SET ""TrainId"" = COALESCE(@trainId, ""TrainId""),
                 ""PositionInTrain"" = @positionInTrain
             WHERE ""EpcId"" = (SELECT ""Id"" FROM ""Epc"" WHERE ""Number"" = @inventoryNumber AND ""Type"" = 1)";
+
+        const string insertSql = @"
+            INSERT INTO ""TrainWagon"" (""EpcId"", ""TrainId"", ""PositionInTrain"")
+            SELECT ""Id"", @trainId, @positionInTrain FROM ""Epc""
+            WHERE ""Number"" = @inventoryNumber AND ""Type"" = 1";
 
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
 
-        var cmd = new CommandDefinition(sql, new { inventoryNumber, trainId, positionInTrain }, commandType: CommandType.Text, cancellationToken: cancellationToken);
-        var affected = await connection.ExecuteAsync(cmd);
+        var parameters = new { inventoryNumber, trainId, positionInTrain };
 
-        return affected > 0;
+        var updated = await connection.ExecuteAsync(
+            new CommandDefinition(updateSql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        if (updated > 0)
+            return true;
+
+        var inserted = await connection.ExecuteAsync(
+            new CommandDefinition(insertSql, parameters, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        return inserted > 0;
     }
 
     public async Task<bool> DeleteWagonAsync(string inventoryNumber, CancellationToken cancellationToken)

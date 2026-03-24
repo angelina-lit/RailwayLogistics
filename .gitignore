@@ -31,6 +31,8 @@ artifacts/
 .idea/
 *.sln.iml
 
+.claude/
+
 .localsettings.json
 
 [Tt]est[Rr]esult*/

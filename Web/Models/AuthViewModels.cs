@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace RailwayLogistics.Web.Models;
+namespace Web.Models;
 
 public class LoginViewModel
 {

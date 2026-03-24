@@ -1,4 +1,4 @@
-@model RailwayLogistics.Web.Models.WagonListViewModel
+@model Web.Models.WagonListViewModel
 @{
     ViewData["Title"] = "Вагоны";
 }
@@ -67,7 +67,7 @@
                     @* Сохраняем значение для восстановления в JavaScript *@
                     <input type="hidden" id="SelectedTrainFilter" value="@(Model.SearchCriteria.TrainFilter?.ToString() ?? "")" />
                 </div>
-                <div class="col-lg-auto col-md-12">
+                <div class="col-lg-auto col-md-4 col-sm-12">
                     <button type="submit" class="btn btn-accent w-100" style="min-width: 100px;">
                         <i class="bi bi-search me-1"></i>Найти
                     </button>
@@ -129,9 +129,9 @@
                             <td>
                                 @if (wagon.TrainId.HasValue && wagon.TrainId > 0)
                                 {
-                                    <a href="#" class="badge-train" onclick="event.stopPropagation(); showTrain(@wagon.TrainId); return false;">
+                                    <span class="badge-train">
                                         <i class="bi bi-train-front me-1"></i>@wagon.TrainNumber
-                                    </a>
+                                    </span>
                                 }
                                 else
                                 {
@@ -350,10 +350,13 @@ else if (!Model.HasSearched && !Model.HasError)
         const evRu = d.event === 'Departed' ? 'Отправлен' : 'Прибыл';
         let trainHtml = '<span style="opacity:0.4">Не привязан</span>';
         if (d.trainId) {
-            trainHtml = `<a href="#" onclick="bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide(); showTrain(${d.trainId}); return false;" class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</a> &nbsp; Позиция: <strong>${d.position}</strong>`;
+            trainHtml = `<span class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</span> &nbsp; Позиция: <strong>${d.position}</strong>`;
         }
         
         document.getElementById('wagonModalBody').innerHTML = `
+            <div id="wagonSuccessAlert" class="alert alert-success d-none" role="alert">
+                <i class="bi bi-check-circle me-2"></i><span id="wagonSuccessMessage"></span>
+            </div>
             <div id="wagonViewMode">
                 <div class="mb-3">
                     <div class="mb-2"><span style="opacity:0.6">Инвентарный номер (EPC)</span></div>
@@ -448,11 +451,15 @@ else if (!Model.HasSearched && !Model.HasError)
             const result = await response.json();
             
             if (result.success) {
-                alert('Вагон успешно обновлен!');
-                bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide();
-                location.reload(); // Перезагружаем страницу для обновления данных
+                cancelEditWagon();
+                const successAlert = document.getElementById('wagonSuccessAlert');
+                const successMsg = document.getElementById('wagonSuccessMessage');
+                if (successAlert && successMsg) {
+                    successMsg.textContent = 'Вагон успешно обновлен!';
+                    successAlert.classList.remove('d-none');
+                }
             } else {
-                alert('Ошибка обновления: ' + result.message);
+                window.alert('Ошибка: ' + result.message);
             }
         } catch (err) {
             alert('Ошибка: ' + err.message);

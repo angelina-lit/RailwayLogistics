@@ -1,4 +1,4 @@
-@model RailwayLogistics.Web.Models.TrainListViewModel
+@model Web.Models.TrainListViewModel
 @{
     ViewData["Title"] = "Поиск поездов";
 }
@@ -110,15 +110,15 @@
             </span>
         </div>
         <div class="table-wrapper">
-            <table class="data-table" id="trainsTable">
+            <table class="data-table" id="trainsTable" style="table-layout:fixed; width:100%;">
                 <thead>
                     <tr>
-                        <th>Номер поезда</th>
-                        <th>Станция</th>
-                        <th>Отправление (@Model.SearchCriteria.TimeZone)</th>
-                        <th>Прибытие (@Model.SearchCriteria.TimeZone)</th>
-                        <th>Статус</th>
-                        <th>Вагоны</th>
+                        <th style="width:15%">Номер поезда</th>
+                        <th style="width:20%">Станция</th>
+                        <th style="width:22%">Отправление (@Model.SearchCriteria.TimeZone)</th>
+                        <th style="width:22%">Прибытие (@Model.SearchCriteria.TimeZone)</th>
+                        <th style="width:13%">Статус</th>
+                        <th style="width:8%">Вагоны</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -319,6 +319,13 @@
         });
     })();
 
+    function fmtUtc(iso) {
+        if (!iso || iso.startsWith('0001')) return '—';
+        const d = new Date(iso);
+        const p = n => String(n).padStart(2, '0');
+        return `${p(d.getUTCDate())}.${p(d.getUTCMonth()+1)}.${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+    }
+
     // Train detail modal - VERSION 2.0
     function showTrain(trainId) {
         const body = document.getElementById('trainModalBody');
@@ -405,7 +412,6 @@
             const viewMode = document.getElementById('trainViewMode');
             const viewFooter = document.getElementById('trainModalFooter');
             const editFooter = document.getElementById('trainEditFooter');
-            const successAlert = document.getElementById('successAlert');
 
             // Загружаем список станций через контроллер
             const stationsResponse = await fetch('/Stations/GetStations');
@@ -454,7 +460,6 @@
             editMode.style.display = 'block';
             viewFooter.style.display = 'none';
             editFooter.style.display = 'flex';
-            if (successAlert) successAlert.classList.add('d-none');
         } catch (error) {
             console.error('Error in editTrain:', error);
             alert('Ошибка при открытии формы редактирования: ' + error.message);
@@ -466,13 +471,11 @@
         const viewMode = document.getElementById('trainViewMode');
         const viewFooter = document.getElementById('trainModalFooter');
         const editFooter = document.getElementById('trainEditFooter');
-        const successAlert = document.getElementById('successAlert');
 
         viewMode.style.display = 'block';
         editMode.style.display = 'none';
         viewFooter.style.display = 'flex';
         editFooter.style.display = 'none';
-        if (successAlert) successAlert.classList.add('d-none');
     }
 
     function updateTrainRowInTable(trainId) {
@@ -488,16 +491,13 @@
         if (cells.length >= 5) {
             cells[0].innerHTML = `<span class="badge-train" onclick="showTrain(${data.id})">${data.number}</span>`;
             cells[1].innerHTML = `<span class="badge-station">${data.stationName}</span>`;
+
+            cells[2].textContent = fmtUtc(data.departureTimeUtc);
+            cells[3].textContent = fmtUtc(data.arrivalTimeUtc);
             
-            const depUtc = data.departureTimeUtc && !data.departureTimeUtc.startsWith('0001') ? new Date(data.departureTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
-            const arrUtc = data.arrivalTimeUtc && !data.arrivalTimeUtc.startsWith('0001') ? new Date(data.arrivalTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
-            
-            cells[2].textContent = depUtc;
-            cells[3].textContent = arrUtc;
-            
-            const statusBadge = data.status === 1 
-                ? '<span class="badge-departed"><i class="bi bi-arrow-up-right me-1"></i>Отправлен</span>'
-                : '<span class="badge-arrived"><i class="bi bi-arrow-down-left me-1"></i>Прибыл</span>';
+            const statusBadge = data.status === 1
+                ? '<span class="badge-active"><i class="bi bi-arrow-up-circle me-1"></i>Отправлен</span>'
+                : '<span class="badge-completed"><i class="bi bi-arrow-down-circle me-1"></i>Прибыл</span>';
             cells[4].innerHTML = statusBadge;
         }
     }
@@ -506,8 +506,8 @@
         const data = window.currentTrainData;
         if (!data) return;
 
-        const depUtc = data.departureTimeUtc && !data.departureTimeUtc.startsWith('0001') ? new Date(data.departureTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
-        const arrUtc = data.arrivalTimeUtc && !data.arrivalTimeUtc.startsWith('0001') ? new Date(data.arrivalTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
+        const depUtc = fmtUtc(data.departureTimeUtc);
+        const arrUtc = fmtUtc(data.arrivalTimeUtc);
 
         const viewMode = document.getElementById('trainViewMode');
         if (!viewMode) return;
@@ -586,12 +586,12 @@
                 
                 // Переключаемся в режим просмотра
                 cancelEdit();
-                
+
                 // Обновляем отображение данных
                 updateViewMode();
-                
-                // Обновляем строку в таблице результатов поиска
-                updateTrainRowInTable(data.id);
+
+                // Обновляем строку в таблице результатов поиска (отложенно, чтобы не дёргать таблицу)
+                requestAnimationFrame(() => updateTrainRowInTable(data.id));
                 
                 // Показываем встроенное уведомление
                 const successAlert = document.getElementById('successAlert');
@@ -599,11 +599,6 @@
                 if (successAlert && successMessage) {
                     successMessage.textContent = 'Поезд успешно обновлен!';
                     successAlert.classList.remove('d-none');
-                    
-                    // Скрываем уведомление через 3 секунды
-                    setTimeout(() => {
-                        successAlert.classList.add('d-none');
-                    }, 3000);
                 }
             } else {
                 alert('Ошибка обновления: ' + result.message);

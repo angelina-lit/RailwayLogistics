@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using RailwayLogistics.Web.Models;
+using Web.Models;
 
-namespace RailwayLogistics.Web.Controllers;
+namespace Web.Controllers;
 
 public class HomeController : Controller
 {

@@ -1,4 +1,4 @@
-@model RailwayLogistics.Web.Services.StationDetailApiDto
+@model Web.Services.StationDetailApiDto
 @{
     ViewData["Title"] = Model.Name;
 }
@@ -223,7 +223,7 @@
                         : '<span class="badge-arrived"><i class="bi bi-arrow-down-left me-1"></i>Прибыл</span>';
 
                     return `
-                        <tr style="cursor:pointer" onclick="window.location.href='/Trains/Index'">
+                        <tr>
                             <td><span class="badge-train"><i class="bi bi-train-front me-1"></i>${train.number}</span></td>
                             <td>${depUtc}</td>
                             <td>${arrUtc}</td>

@@ -1,4 +1,4 @@
-namespace RailwayLogistics.Web.Services;
+namespace Web.Services;
 
 public class ApiClientOptions
 {

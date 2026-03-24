@@ -1,4 +1,4 @@
-namespace RailwayLogistics.Web.Models;
+namespace Web.Models;
 
 public class ErrorViewModel
 {

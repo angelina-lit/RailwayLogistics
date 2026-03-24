@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
-using RailwayLogistics.Web.Models;
+using Web.Models;
 
-namespace RailwayLogistics.Web.Services;
+namespace Web.Services;
 
 public class TrainApiClient : ITrainApiClient
 {

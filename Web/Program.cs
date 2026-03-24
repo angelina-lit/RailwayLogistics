@@ -1,5 +1,5 @@
-using RailwayLogistics.Web.Services;
-using RailwayLogistics.Web.Middleware;
+using Web.Services;
+using Web.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,6 +46,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
 app.UseRouting();
 
 // Проверка авторизации для всех страниц кроме Login/Register

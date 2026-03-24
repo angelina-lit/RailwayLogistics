@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 
-namespace RailwayLogistics.Web.Services;
+namespace Web.Services;
 
 public class WagonApiClient : IWagonApiClient
 {
@@ -209,13 +209,13 @@ public class WagonApiClient : IWagonApiClient
             
             var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
             
+            var result = JsonSerializer.Deserialize<WagonUpdateResponse>(responseContent, JsonOptions);
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Failed to update wagon {InventoryNumber}: {StatusCode}", inventoryNumber, response.StatusCode);
-                return new WagonUpdateResponse(false, $"Ошибка обновления: {response.StatusCode}");
+                return new WagonUpdateResponse(false, result?.Message ?? $"Ошибка: {response.StatusCode}");
             }
 
-            var result = JsonSerializer.Deserialize<WagonUpdateResponse>(responseContent, JsonOptions);
             return result ?? new WagonUpdateResponse(false, "Неизвестная ошибка");
         }
         catch (Exception ex)

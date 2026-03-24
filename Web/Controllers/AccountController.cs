@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using RailwayLogistics.Web.Models;
-using RailwayLogistics.Web.Services;
+using Web.Models;
+using Web.Services;
 
-namespace RailwayLogistics.Web.Controllers;
+namespace Web.Controllers;
 
 public class AccountController : Controller
 {
