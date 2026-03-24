@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Station.Train;
+using RailwayLogistics.Train;
 
 namespace Api.Endpoints;
 
@@ -16,7 +16,7 @@ internal sealed class GetUniqueTrainsEndpoint : IEndpoint
     }
 
     private static async Task<IResult> HandleAsync(
-        Station.Train.TrainService.TrainServiceClient grpcClient,
+        RailwayLogistics.Train.TrainService.TrainServiceClient grpcClient,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
@@ -24,7 +24,7 @@ internal sealed class GetUniqueTrainsEndpoint : IEndpoint
 
         try
         {
-            var request = new Station.Train.Empty();
+            var request = new RailwayLogistics.Train.Empty();
             var response = await grpcClient.GetUniqueTrainsAsync(request, cancellationToken: cancellationToken);
 
             var trains = response.Trains.Select(t => new

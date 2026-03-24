@@ -7,17 +7,17 @@ using Api.Application;
 using Api.Domain;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.Logging;
-using Station.Wagon;
+using RailwayLogistics.Wagon;
 using DomainWagon = Api.Domain.Wagon;
 
 namespace Api.Services;
 
 internal sealed class GrpcWagonGateway : IWagonGateway
 {
-    private readonly Station.Wagon.WagonService.WagonServiceClient _client;
+    private readonly RailwayLogistics.Wagon.WagonService.WagonServiceClient _client;
     private readonly ILogger<GrpcWagonGateway> _logger;
 
-    public GrpcWagonGateway(Station.Wagon.WagonService.WagonServiceClient client, ILogger<GrpcWagonGateway> logger)
+    public GrpcWagonGateway(RailwayLogistics.Wagon.WagonService.WagonServiceClient client, ILogger<GrpcWagonGateway> logger)
     {
         _client = client;
         _logger = logger;
@@ -32,7 +32,7 @@ internal sealed class GrpcWagonGateway : IWagonGateway
         CancellationToken cancellationToken,
         int? trainId = null)
     {
-        var request = new Station.Wagon.PeriodRequest
+        var request = new RailwayLogistics.Wagon.PeriodRequest
         {
             Start = Timestamp.FromDateTime(DateTime.SpecifyKind(startUtc, DateTimeKind.Utc)),
             End = Timestamp.FromDateTime(DateTime.SpecifyKind(endUtc, DateTimeKind.Utc)),
@@ -65,7 +65,7 @@ internal sealed class GrpcWagonGateway : IWagonGateway
             .ToList();
     }
 
-    private static DomainWagon MapToDomain(Station.Wagon.Wagon item, string timeZoneId)
+    private static DomainWagon MapToDomain(RailwayLogistics.Wagon.Wagon item, string timeZoneId)
     {
         var arrivalUtc = item.ArrivalTimeUtc?.ToDateTime() ?? DateTime.MinValue;
         var departureUtc = item.DepartureTimeUtc?.ToDateTime() ?? DateTime.MinValue;

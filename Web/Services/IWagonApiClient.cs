@@ -1,4 +1,4 @@
-namespace Station.Web.Services;
+namespace RailwayLogistics.Web.Services;
 
 public interface IWagonApiClient
 {

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Station.Wagon;
+using RailwayLogistics.Wagon;
 
 namespace Api.Endpoints;
 

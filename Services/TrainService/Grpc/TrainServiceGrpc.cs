@@ -1,12 +1,12 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Microsoft.Extensions.Logging;
-using Station.Train;
+using RailwayLogistics.Train;
 using TrainService.Infrastructure;
 
 namespace TrainService.Grpc;
 
-public class TrainServiceGrpc : Station.Train.TrainService.TrainServiceBase
+public class TrainServiceGrpc : RailwayLogistics.Train.TrainService.TrainServiceBase
 {
     private readonly ITrainRepository _repository;
     private readonly ILogger<TrainServiceGrpc> _logger;
@@ -120,7 +120,7 @@ public class TrainServiceGrpc : Station.Train.TrainService.TrainServiceBase
         return response;
     }
 
-    public override async Task<UniqueTrainsResponse> GetUniqueTrains(Station.Train.Empty request, ServerCallContext context)
+    public override async Task<UniqueTrainsResponse> GetUniqueTrains(RailwayLogistics.Train.Empty request, ServerCallContext context)
     {
         _logger.LogInformation("GetUniqueTrains called");
 

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 
-namespace Station.Web.Services;
+namespace RailwayLogistics.Web.Services;
 
 public class WagonApiClient : IWagonApiClient
 {

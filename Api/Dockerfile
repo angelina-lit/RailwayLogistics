@@ -2,13 +2,15 @@
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 
-COPY Station.sln ./
+COPY RailwayLogistics.sln ./
 COPY Proto/ ./Proto/
-COPY Server/Server.csproj ./Server/Server.csproj
-COPY Client/ ./Client/
+COPY Api/Api.csproj ./Api/
 
-RUN dotnet restore Client/Client.csproj
-RUN dotnet publish Client/Client.csproj -c Release -o /app/publish
+RUN dotnet restore Api/Api.csproj
+
+COPY Api/ ./Api/
+
+RUN dotnet publish Api/Api.csproj -c Release -o /app/publish
 
 # Runtime stage
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
@@ -20,4 +22,4 @@ EXPOSE 8080
 
 ENV ASPNETCORE_URLS=http://0.0.0.0:8080
 
-ENTRYPOINT ["dotnet", "Client.dll"]
+ENTRYPOINT ["dotnet", "Api.dll"]

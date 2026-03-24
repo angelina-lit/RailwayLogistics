@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using Station.Web.Models;
-using Station.Web.Services;
+using RailwayLogistics.Web.Models;
+using RailwayLogistics.Web.Services;
 
-namespace Station.Web.Controllers;
+namespace RailwayLogistics.Web.Controllers;
 
 public class TrainsController : Controller
 {

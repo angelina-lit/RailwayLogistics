@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Station.Auth;
+using RailwayLogistics.Auth;
 
 namespace Api.Endpoints;
 
@@ -16,7 +16,7 @@ internal sealed class LoginEndpoint : IEndpoint
 
     private static async Task<IResult> HandleAsync(
         LoginRequest request,
-        Station.Auth.AuthService.AuthServiceClient grpcClient,
+        RailwayLogistics.Auth.AuthService.AuthServiceClient grpcClient,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {

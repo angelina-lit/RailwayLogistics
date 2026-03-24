@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Station.Train;
+using RailwayLogistics.Train;
 
 namespace Api.Endpoints;
 
@@ -27,7 +27,7 @@ internal sealed class GetTrainsEndpoint : IEndpoint
         int? stationId,
         string? trainNumber,
         int status,
-        Station.Train.TrainService.TrainServiceClient grpcClient,
+        RailwayLogistics.Train.TrainService.TrainServiceClient grpcClient,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
@@ -35,7 +35,7 @@ internal sealed class GetTrainsEndpoint : IEndpoint
 
         try
         {
-            var request = new Station.Train.TrainsRequest
+            var request = new RailwayLogistics.Train.TrainsRequest
             {
                 Start = Timestamp.FromDateTime(DateTime.SpecifyKind(startDate, DateTimeKind.Utc)),
                 End = Timestamp.FromDateTime(DateTime.SpecifyKind(endDate, DateTimeKind.Utc)),

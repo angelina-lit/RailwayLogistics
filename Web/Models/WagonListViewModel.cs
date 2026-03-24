@@ -1,4 +1,4 @@
-namespace Station.Web.Models;
+namespace RailwayLogistics.Web.Models;
 
 public class WagonListViewModel
 {

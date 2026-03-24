@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Station.Train;
+using RailwayLogistics.Train;
 
 namespace Api.Endpoints;
 
@@ -18,7 +18,7 @@ internal sealed class UpdateTrainEndpoint : IEndpoint
     private static async Task<IResult> HandleAsync(
         int trainId,
         UpdateTrainDto dto,
-        Station.Train.TrainService.TrainServiceClient grpcClient,
+        RailwayLogistics.Train.TrainService.TrainServiceClient grpcClient,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {

@@ -1,12 +1,12 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Microsoft.Extensions.Logging;
-using Station.Station;
+using RailwayLogistics.Station;
 using StationService.Infrastructure;
 
 namespace StationService.Grpc;
 
-public class StationServiceGrpc : Station.Station.StationService.StationServiceBase
+public class StationServiceGrpc : RailwayLogistics.Station.StationService.StationServiceBase
 {
     private readonly IStationRepository _repository;
     private readonly ILogger<StationServiceGrpc> _logger;
@@ -17,7 +17,7 @@ public class StationServiceGrpc : Station.Station.StationService.StationServiceB
         _logger = logger;
     }
 
-    public override async Task<StationList> GetStations(Station.Station.Empty request, ServerCallContext context)
+    public override async Task<StationList> GetStations(RailwayLogistics.Station.Empty request, ServerCallContext context)
     {
         _logger.LogInformation("GetStations called");
 

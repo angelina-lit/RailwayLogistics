@@ -1,12 +1,12 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Microsoft.Extensions.Logging;
-using Station.Wagon;
+using RailwayLogistics.Wagon;
 using WagonService.Infrastructure;
 
 namespace WagonService.Grpc;
 
-public class WagonServiceGrpc : Station.Wagon.WagonService.WagonServiceBase
+public class WagonServiceGrpc : RailwayLogistics.Wagon.WagonService.WagonServiceBase
 {
     private readonly IWagonRepository _repository;
     private readonly ILogger<WagonServiceGrpc> _logger;
@@ -41,7 +41,7 @@ public class WagonServiceGrpc : Station.Wagon.WagonService.WagonServiceBase
         var response = new WagonList();
         foreach (var wagon in wagons)
         {
-            var item = new Station.Wagon.Wagon
+            var item = new RailwayLogistics.Wagon.Wagon
             {
                 InventoryNumber = wagon.InventoryNumber,
                 StationName = wagon.StationName,
@@ -82,7 +82,7 @@ public class WagonServiceGrpc : Station.Wagon.WagonService.WagonServiceBase
         return response;
     }
 
-    public override async Task<Station.Wagon.Wagon> GetWagon(GetWagonRequest request, ServerCallContext context)
+    public override async Task<RailwayLogistics.Wagon.Wagon> GetWagon(GetWagonRequest request, ServerCallContext context)
     {
         _logger.LogInformation("GetWagon called for InventoryNumber={InventoryNumber}", request.InventoryNumber);
 
@@ -93,7 +93,7 @@ public class WagonServiceGrpc : Station.Wagon.WagonService.WagonServiceBase
             throw new RpcException(new Status(StatusCode.NotFound, $"Wagon {request.InventoryNumber} not found"));
         }
 
-        var result = new Station.Wagon.Wagon
+        var result = new RailwayLogistics.Wagon.Wagon
         {
             InventoryNumber = wagon.InventoryNumber,
             StationName = wagon.StationName,

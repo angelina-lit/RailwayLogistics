@@ -1,13 +1,13 @@
 using Grpc.Core;
 using Microsoft.Extensions.Logging;
-using Station.Auth;
+using RailwayLogistics.Auth;
 using AuthService.Infrastructure;
 using AuthService.Services;
 using BCrypt.Net;
 
 namespace AuthService.Grpc;
 
-public class AuthServiceGrpc : Station.Auth.AuthService.AuthServiceBase
+public class AuthServiceGrpc : RailwayLogistics.Auth.AuthService.AuthServiceBase
 {
     private readonly IUserRepository _repository;
     private readonly IJwtTokenService _jwtService;

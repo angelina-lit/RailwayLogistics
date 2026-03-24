@@ -1,11 +1,6 @@
-using System;
 using Api.Application;
 using Api.Endpoints;
 using Api.Services;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using Station;
 using Microsoft.OpenApi.Models;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
@@ -19,14 +14,14 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "Station Wagon API",
+        Title = "RailwayLogistics API",
         Version = "v1",
-        Description = "HTTP facade over the Station gRPC service"
+        Description = "HTTP facade over the RailwayLogistics gRPC services"
     });
 });
 
 // Configure gRPC clients for microservices
-builder.Services.AddGrpcClient<Station.Wagon.WagonService.WagonServiceClient>(options =>
+builder.Services.AddGrpcClient<RailwayLogistics.Wagon.WagonService.WagonServiceClient>(options =>
 {
     options.Address = new Uri("http://localhost:5001");
 }).ConfigureChannel(channel =>
@@ -35,7 +30,7 @@ builder.Services.AddGrpcClient<Station.Wagon.WagonService.WagonServiceClient>(op
     channel.MaxSendMessageSize = 64 * 1024 * 1024;
 });
 
-builder.Services.AddGrpcClient<Station.Train.TrainService.TrainServiceClient>(options =>
+builder.Services.AddGrpcClient<RailwayLogistics.Train.TrainService.TrainServiceClient>(options =>
 {
     options.Address = new Uri("http://localhost:5002");
 }).ConfigureChannel(channel =>
@@ -44,7 +39,7 @@ builder.Services.AddGrpcClient<Station.Train.TrainService.TrainServiceClient>(op
     channel.MaxSendMessageSize = 64 * 1024 * 1024;
 });
 
-builder.Services.AddGrpcClient<Station.Station.StationService.StationServiceClient>(options =>
+builder.Services.AddGrpcClient<RailwayLogistics.Station.StationService.StationServiceClient>(options =>
 {
     options.Address = new Uri("http://localhost:5003");
 }).ConfigureChannel(channel =>
@@ -53,7 +48,7 @@ builder.Services.AddGrpcClient<Station.Station.StationService.StationServiceClie
     channel.MaxSendMessageSize = 64 * 1024 * 1024;
 });
 
-builder.Services.AddGrpcClient<Station.Auth.AuthService.AuthServiceClient>(options =>
+builder.Services.AddGrpcClient<RailwayLogistics.Auth.AuthService.AuthServiceClient>(options =>
 {
     options.Address = new Uri("http://localhost:5004");
 }).ConfigureChannel(channel =>

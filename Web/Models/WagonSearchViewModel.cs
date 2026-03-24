@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Station.Web.Models;
+namespace RailwayLogistics.Web.Models;
 
 public class WagonSearchViewModel
 {

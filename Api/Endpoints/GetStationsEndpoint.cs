@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Station.Station;
+using RailwayLogistics.Station;
 
 namespace Api.Endpoints;
 
@@ -19,7 +19,7 @@ internal sealed class GetStationsEndpoint : IEndpoint
     }
 
     private static async Task<IResult> HandleAsync(
-        Station.Station.StationService.StationServiceClient grpcClient,
+        RailwayLogistics.Station.StationService.StationServiceClient grpcClient,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
@@ -27,7 +27,7 @@ internal sealed class GetStationsEndpoint : IEndpoint
 
         try
         {
-            var request = new Station.Station.Empty();
+            var request = new RailwayLogistics.Station.Empty();
             var response = await grpcClient.GetStationsAsync(request, cancellationToken: cancellationToken);
             
             return Results.Ok(response.Items.Select(s => new

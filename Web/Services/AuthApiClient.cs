@@ -1,7 +1,7 @@
 using System.Text.Json;
-using Station.Web.Models;
+using RailwayLogistics.Web.Models;
 
-namespace Station.Web.Services;
+namespace RailwayLogistics.Web.Services;
 
 public class AuthApiClient : IAuthApiClient
 {

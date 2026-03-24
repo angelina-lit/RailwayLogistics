@@ -1,6 +1,6 @@
 syntax = "proto3";
-package station.train;
-option csharp_namespace = "Station.Train";
+package railwaylogistics.train;
+option csharp_namespace = "RailwayLogistics.Train";
 
 import "google/protobuf/timestamp.proto";
 

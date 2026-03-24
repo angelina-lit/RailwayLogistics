@@ -1,4 +1,4 @@
-@model List<Station.Web.Services.StationOptionDto>
+@model IEnumerable<RailwayLogistics.Web.Services.StationOptionDto>
 @{
     ViewData["Title"] = "Станции";
 }
@@ -9,7 +9,7 @@
         <h5>Станции</h5>
         <span class="stat-pill ms-auto">
             <i class="bi bi-geo-alt"></i>
-            @Model.Count станций
+            @Model.Count() станций
         </span>
     </div>
     <div class="glass-card-body">
