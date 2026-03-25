@@ -20,10 +20,12 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-// Configure gRPC clients for microservices
+// Configure gRPC clients for microservices (addresses via config, overridable by env vars)
+var grpc = builder.Configuration.GetSection("GrpcServices");
+
 builder.Services.AddGrpcClient<RailwayLogistics.Wagon.WagonService.WagonServiceClient>(options =>
 {
-    options.Address = new Uri("http://localhost:5001");
+    options.Address = new Uri(grpc["WagonService"] ?? "http://localhost:5001");
 }).ConfigureChannel(channel =>
 {
     channel.MaxReceiveMessageSize = 64 * 1024 * 1024;
@@ -32,7 +34,7 @@ builder.Services.AddGrpcClient<RailwayLogistics.Wagon.WagonService.WagonServiceC
 
 builder.Services.AddGrpcClient<RailwayLogistics.Train.TrainService.TrainServiceClient>(options =>
 {
-    options.Address = new Uri("http://localhost:5002");
+    options.Address = new Uri(grpc["TrainService"] ?? "http://localhost:5002");
 }).ConfigureChannel(channel =>
 {
     channel.MaxReceiveMessageSize = 64 * 1024 * 1024;
@@ -41,7 +43,7 @@ builder.Services.AddGrpcClient<RailwayLogistics.Train.TrainService.TrainServiceC
 
 builder.Services.AddGrpcClient<RailwayLogistics.Station.StationService.StationServiceClient>(options =>
 {
-    options.Address = new Uri("http://localhost:5003");
+    options.Address = new Uri(grpc["StationService"] ?? "http://localhost:5003");
 }).ConfigureChannel(channel =>
 {
     channel.MaxReceiveMessageSize = 64 * 1024 * 1024;
@@ -50,7 +52,7 @@ builder.Services.AddGrpcClient<RailwayLogistics.Station.StationService.StationSe
 
 builder.Services.AddGrpcClient<RailwayLogistics.Auth.AuthService.AuthServiceClient>(options =>
 {
-    options.Address = new Uri("http://localhost:5004");
+    options.Address = new Uri(grpc["AuthService"] ?? "http://localhost:5004");
 }).ConfigureChannel(channel =>
 {
     channel.MaxReceiveMessageSize = 64 * 1024 * 1024;

@@ -474,6 +474,7 @@
 
     async function editTrain() {
         window.pendingWagonRemovals = [];  // Reset pending removals each time edit opens
+        window.originalTrainWagons = JSON.parse(JSON.stringify(window.currentTrainData?.wagons || []));
         try {
             const data = window.currentTrainData;
             if (!data) {
@@ -587,6 +588,11 @@
 
     function cancelEdit() {
         window.pendingWagonRemovals = [];  // Discard uncommitted removals
+        // Restore wagons to state before editing
+        if (window.currentTrainData && window.originalTrainWagons !== undefined) {
+            window.currentTrainData.wagons = JSON.parse(JSON.stringify(window.originalTrainWagons));
+            window.currentTrainData.wagonCount = window.originalTrainWagons.length;
+        }
         const editMode = document.getElementById('trainEditMode');
         const viewMode = document.getElementById('trainViewMode');
         const viewFooter = document.getElementById('trainModalFooter');
@@ -612,7 +618,7 @@
         // Обновляем ячейки
         const cells = row.querySelectorAll('td');
         if (cells.length >= 5) {
-            cells[0].innerHTML = `<span class="badge-train" onclick="showTrain(${data.id})">${data.number}</span>`;
+            cells[0].innerHTML = `<span class="badge-train" onclick="showTrain(${data.id})"><i class="bi bi-train-front me-1"></i>${data.number}</span>`;
             cells[1].innerHTML = `<span class="badge-station">${data.stationName}</span>`;
 
             cells[2].textContent = fmtUtc(data.departureTimeUtc);
@@ -845,7 +851,7 @@
                 // Получаем выбранное название станции
                 const stationSelect = document.getElementById('editStationId');
                 const stationName = stationSelect.options[stationSelect.selectedIndex].text;
-                
+
                 // Обновляем данные в памяти
                 window.currentTrainData.number = number;
                 window.currentTrainData.stationId = stationId;
@@ -853,11 +859,31 @@
                 window.currentTrainData.departureTimeUtc = departureTimeUtc ? new Date(departureTimeUtc).toISOString() : null;
                 window.currentTrainData.arrivalTimeUtc = arrivalTimeUtc ? new Date(arrivalTimeUtc).toISOString() : null;
                 window.currentTrainData.status = status;
-                
-                // Переключаемся в режим просмотра
-                cancelEdit();
 
-                // Обновляем отображение данных
+                // Получаем актуальный список вагонов с сервера (позиции уже пересчитаны)
+                try {
+                    const refreshResp = await fetch(`/Trains/Detail?id=${data.id}`, { cache: 'no-store' });
+                    const refreshData = await refreshResp.json();
+                    if (!refreshData.error) {
+                        window.currentTrainData.wagons = refreshData.wagons || [];
+                        window.currentTrainData.wagonCount = refreshData.wagonCount || 0;
+                    }
+                } catch { /* используем клиентский список */ }
+
+                // Обновляем «оригинал» чтобы cancelEdit не откатил только что сохранённые изменения
+                window.originalTrainWagons = JSON.parse(JSON.stringify(window.currentTrainData.wagons || []));
+
+                // Переключаемся в режим просмотра
+                window.pendingWagonRemovals = [];
+                const editModeEl = document.getElementById('trainEditMode');
+                const viewModeEl = document.getElementById('trainViewMode');
+                const viewFooterEl = document.getElementById('trainModalFooter');
+                const editFooterEl = document.getElementById('trainEditFooter');
+                if (viewModeEl) viewModeEl.style.display = 'block';
+                if (editModeEl) editModeEl.style.display = 'none';
+                if (viewFooterEl) viewFooterEl.style.display = 'flex';
+                if (editFooterEl) editFooterEl.style.display = 'none';
+
                 updateViewMode();
 
                 // Обновляем строку в таблице результатов поиска (отложенно, чтобы не дёргать таблицу)

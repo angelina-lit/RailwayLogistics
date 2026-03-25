@@ -52,8 +52,7 @@ LEFT JOIN LATERAL (
 ) tw ON true
 LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
 LEFT JOIN ""Station"" ks ON ks.""Id"" = t.""StationId""
-WHERE e.""Type"" = 1
-  AND TRIM(e.""Number"") <> '00000000'
+WHERE TRIM(e.""Number"") <> '00000000'
   AND a.""ArrivalTime"" IS NOT NULL
   AND (@trainId::int IS NULL OR tw.""TrainId"" = @trainId)
 ORDER BY a.""DepartureTime"";";
@@ -93,8 +92,7 @@ LEFT JOIN LATERAL (
 ) tw ON true
 LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
 LEFT JOIN ""Station"" ks ON ks.""Id"" = t.""StationId""
-WHERE e.""Type"" = 1
-  AND TRIM(e.""Number"") <> '00000000'
+WHERE TRIM(e.""Number"") <> '00000000'
   AND (@trainId::int IS NULL OR tw.""TrainId"" = @trainId)
 ORDER BY a.""ArrivalTime"";";
 
@@ -120,8 +118,7 @@ LEFT JOIN LATERAL (
 LEFT JOIN ""Train"" t ON t.""Id"" = tw.""TrainId""
 LEFT JOIN ""Station"" ks ON ks.""Id"" = t.""StationId""
 LEFT JOIN ""Station"" ms ON ms.""Id"" = e.""StationId""
-WHERE e.""Type"" = 1
-  AND TRIM(e.""Number"") <> '00000000'
+WHERE TRIM(e.""Number"") <> '00000000'
   AND NOT EXISTS (SELECT 1 FROM ""EpcEvent"" ee WHERE ee.""IdEpc"" = e.""Id"")
   AND (@stationId::int IS NULL OR e.""StationId"" = @stationId OR t.""StationId"" = @stationId)
   AND (@trainId::int IS NULL OR tw.""TrainId"" = @trainId)";
@@ -227,7 +224,7 @@ WHERE e.""Type"" = 1
                 ORDER BY ee2.""Time"" DESC LIMIT 1
             )
             LEFT JOIN ""Station"" k ON k.""Id"" = p.""IdStation""
-            WHERE TRIM(e.""Number"") = TRIM(@inventoryNumber) AND e.""Type"" = 1
+            WHERE TRIM(e.""Number"") = TRIM(@inventoryNumber)
             LIMIT 1";
 
         await using var connection = new NpgsqlConnection(_connectionString);
@@ -258,36 +255,53 @@ WHERE e.""Type"" = 1
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
 
+        // Get current train before any changes (needed for reorder after removal)
+        const string getCurrentSql = @"
+            SELECT tw.""TrainId"" FROM ""TrainWagon"" tw
+            JOIN ""Epc"" e ON e.""Id"" = tw.""EpcId""
+            WHERE TRIM(e.""Number"") = TRIM(@inventoryNumber) LIMIT 1";
+        var currentTrainId = await connection.QueryFirstOrDefaultAsync<int?>(
+            new CommandDefinition(getCurrentSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        _logger.LogInformation("UpdateWagon detach check: inv='{Inv}' newTrainId={NewTrainId} currentTrainId={CurrentTrainId}",
+            inventoryNumber, trainId, currentTrainId);
+
         if (!trainId.HasValue)
         {
             // Remove from any train
             const string deleteSql = @"
                 DELETE FROM ""TrainWagon""
-                WHERE ""EpcId"" IN (SELECT ""Id"" FROM ""Epc"" WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1)";
-            await connection.ExecuteAsync(
+                WHERE ""EpcId"" IN (SELECT ""Id"" FROM ""Epc"" WHERE TRIM(""Number"") = TRIM(@inventoryNumber))";
+            var deletedRows = await connection.ExecuteAsync(
                 new CommandDefinition(deleteSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+            _logger.LogInformation("UpdateWagon detach: deleted {Deleted} TrainWagon rows, currentTrainId={CurrentTrainId}",
+                deletedRows, currentTrainId);
+
+            // Reorder remaining wagons in the old train
+            if (currentTrainId.HasValue)
+            {
+                var reordered = await ReorderTrainWagonsAsync(connection, currentTrainId.Value, null, cancellationToken);
+                _logger.LogInformation("UpdateWagon reorder: trainId={TrainId} reordered {Count} wagons", currentTrainId.Value, reordered);
+            }
+            else
+            {
+                _logger.LogWarning("UpdateWagon detach: currentTrainId is null, skipping reorder for inv='{Inv}'", inventoryNumber);
+            }
 
             // Save manual station assignment
             const string updateStationSql = @"
                 UPDATE ""Epc"" SET ""StationId"" = @stationId
-                WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1";
+                WHERE TRIM(""Number"") = TRIM(@inventoryNumber)";
             await connection.ExecuteAsync(
                 new CommandDefinition(updateStationSql, new { inventoryNumber, stationId }, commandType: CommandType.Text, cancellationToken: cancellationToken));
             return true;
         }
 
-        // Check if wagon is already in this exact train (same train assignment)
-        const string getCurrentSql = @"
-            SELECT tw.""TrainId"" FROM ""TrainWagon"" tw
-            JOIN ""Epc"" e ON e.""Id"" = tw.""EpcId"" AND e.""Type"" = 1
-            WHERE TRIM(e.""Number"") = TRIM(@inventoryNumber) LIMIT 1";
-        var currentTrainId = await connection.QueryFirstOrDefaultAsync<int?>(
-            new CommandDefinition(getCurrentSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
-
         // Clear manual station
         const string clearStationSql = @"
             UPDATE ""Epc"" SET ""StationId"" = NULL
-            WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1";
+            WHERE TRIM(""Number"") = TRIM(@inventoryNumber)";
         await connection.ExecuteAsync(
             new CommandDefinition(clearStationSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
 
@@ -295,7 +309,7 @@ WHERE e.""Type"" = 1
         const string updateArrivalSql = @"
             UPDATE ""Epc""
             SET ""LastArrivalTimeUtc"" = (SELECT ""ArrivalTimeUtc""::timestamp FROM ""Train"" WHERE ""Id"" = @trainId)
-            WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1
+            WHERE TRIM(""Number"") = TRIM(@inventoryNumber)
               AND ""LastArrivalTimeUtc"" IS NULL
               AND (SELECT ""ArrivalTimeUtc"" FROM ""Train"" WHERE ""Id"" = @trainId) IS NOT NULL";
         await connection.ExecuteAsync(
@@ -307,12 +321,16 @@ WHERE e.""Type"" = 1
             return true;
         }
 
-        // Different train — remove from current, calculate next position in target, insert
+        // Different train — remove from current, reorder old train, insert into new
         const string deleteOldSql = @"
             DELETE FROM ""TrainWagon""
-            WHERE ""EpcId"" IN (SELECT ""Id"" FROM ""Epc"" WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1)";
+            WHERE ""EpcId"" IN (SELECT ""Id"" FROM ""Epc"" WHERE TRIM(""Number"") = TRIM(@inventoryNumber))";
         await connection.ExecuteAsync(
             new CommandDefinition(deleteOldSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        // Reorder remaining wagons in the old train
+        if (currentTrainId.HasValue)
+            await ReorderTrainWagonsAsync(connection, currentTrainId.Value, null, cancellationToken);
 
         const string maxPosSql = @"
             SELECT COALESCE(MAX(""PositionInTrain""), 0) FROM ""TrainWagon"" WHERE ""TrainId"" = @trainId";
@@ -324,7 +342,7 @@ WHERE e.""Type"" = 1
         const string insertSql = @"
             INSERT INTO ""TrainWagon"" (""EpcId"", ""TrainId"", ""PositionInTrain"")
             SELECT ""Id"", @trainId, @nextPosition FROM ""Epc""
-            WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1
+            WHERE TRIM(""Number"") = TRIM(@inventoryNumber)
             ON CONFLICT (""TrainId"", ""EpcId"") DO UPDATE SET ""PositionInTrain"" = EXCLUDED.""PositionInTrain""";
 
         var inserted = await connection.ExecuteAsync(
@@ -333,10 +351,10 @@ WHERE e.""Type"" = 1
         if (inserted == 0)
         {
             // Diagnostic: check if Epc exists at all
-            const string diagSql = @"SELECT COUNT(*) FROM ""Epc"" WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1";
+            const string diagSql = @"SELECT COUNT(*) FROM ""Epc"" WHERE TRIM(""Number"") = TRIM(@inventoryNumber)";
             var epcCount = await connection.ExecuteScalarAsync<long>(
                 new CommandDefinition(diagSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
-            const string diagSql2 = @"SELECT COUNT(*) FROM ""Epc"" WHERE ""Number"" = @inventoryNumber AND ""Type"" = 1";
+            const string diagSql2 = @"SELECT COUNT(*) FROM ""Epc"" WHERE ""Number"" = @inventoryNumber";
             var epcExact = await connection.ExecuteScalarAsync<long>(
                 new CommandDefinition(diagSql2, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
             throw new InvalidOperationException(
@@ -348,15 +366,37 @@ WHERE e.""Type"" = 1
 
     public async Task<bool> DeleteWagonAsync(string inventoryNumber, CancellationToken cancellationToken)
     {
-        const string sql = @"
-            DELETE FROM ""Epc""
-            WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1";
-
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
 
-        var cmd = new CommandDefinition(sql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken);
-        var affected = await connection.ExecuteAsync(cmd);
+        // Find which train this wagon belongs to (for reorder after delete)
+        const string getTrainSql = @"
+            SELECT tw.""TrainId"" FROM ""TrainWagon"" tw
+            JOIN ""Epc"" e ON e.""Id"" = tw.""EpcId""
+            WHERE TRIM(e.""Number"") = TRIM(@inventoryNumber) LIMIT 1";
+        var trainId = await connection.QueryFirstOrDefaultAsync<int?>(
+            new CommandDefinition(getTrainSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        _logger.LogInformation("DeleteWagon: inv='{Inv}' currentTrainId={TrainId}", inventoryNumber, trainId);
+
+        const string sql = @"
+            DELETE FROM ""Epc""
+            WHERE TRIM(""Number"") = TRIM(@inventoryNumber)";
+        var affected = await connection.ExecuteAsync(
+            new CommandDefinition(sql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+
+        _logger.LogInformation("DeleteWagon: deleted {Affected} Epc rows for inv='{Inv}'", affected, inventoryNumber);
+
+        // Reorder remaining wagons if wagon was in a train
+        if (affected > 0 && trainId.HasValue)
+        {
+            var reordered = await ReorderTrainWagonsAsync(connection, trainId.Value, null, cancellationToken);
+            _logger.LogInformation("DeleteWagon reorder: trainId={TrainId} reordered {Count} wagons", trainId.Value, reordered);
+        }
+        else
+        {
+            _logger.LogWarning("DeleteWagon: skipping reorder for inv='{Inv}' (affected={Affected}, trainId={TrainId})", inventoryNumber, affected, trainId);
+        }
 
         return affected > 0;
     }
@@ -365,33 +405,55 @@ WHERE e.""Type"" = 1
     {
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-        // Delete the TrainWagon row for this wagon (from any train)
-        const string deleteSql = @"
-            DELETE FROM ""TrainWagon""
-            WHERE ""EpcId"" IN (SELECT ""Id"" FROM ""Epc"" WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1)";
+        try
+        {
+            // Delete the TrainWagon row for this wagon from the specified train
+            const string deleteSql = @"
+                DELETE FROM ""TrainWagon""
+                WHERE ""TrainId"" = @trainId
+                  AND ""EpcId"" IN (
+                      SELECT ""Id"" FROM ""Epc""
+                      WHERE TRIM(""Number"") = TRIM(@inventoryNumber)
+                  )";
 
-        var deleted = await connection.ExecuteAsync(
-            new CommandDefinition(deleteSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+            var deleted = await connection.ExecuteAsync(
+                new CommandDefinition(deleteSql, new { inventoryNumber, trainId }, transaction: transaction, cancellationToken: cancellationToken));
 
-        if (deleted == 0)
-            return true;  // Wagon already not in any train — treat as success
+            _logger.LogInformation("RemoveFromTrain: inv='{Inv}' trainId={TrainId} deleted={Deleted}", inventoryNumber, trainId, deleted);
 
-        // Reorder remaining wagons in this train sequentially (1, 2, 3...)
-        const string reorderSql = @"
-            WITH ranked AS (
-              SELECT ""EpcId"", ROW_NUMBER() OVER (ORDER BY ""PositionInTrain"") AS new_pos
-              FROM ""TrainWagon"" WHERE ""TrainId"" = @trainId
-            )
-            UPDATE ""TrainWagon"" tw
-            SET ""PositionInTrain"" = r.new_pos
-            FROM ranked r
-            WHERE tw.""EpcId"" = r.""EpcId"" AND tw.""TrainId"" = @trainId";
+            if (deleted == 0)
+            {
+                // Wagon is already not in this train — that's fine, nothing to reorder
+                await transaction.CommitAsync(cancellationToken);
+                return true;
+            }
 
-        await connection.ExecuteAsync(
-            new CommandDefinition(reorderSql, new { trainId }, commandType: CommandType.Text, cancellationToken: cancellationToken));
+            // Log positions before reorder
+            const string debugSql = @"SELECT ""PositionInTrain"" FROM ""TrainWagon"" WHERE ""TrainId"" = @trainId ORDER BY ""PositionInTrain""";
+            var beforePositions = (await connection.QueryAsync<int>(
+                new CommandDefinition(debugSql, new { trainId }, transaction: transaction, cancellationToken: cancellationToken))).ToList();
+            _logger.LogInformation("RemoveFromTrain before reorder: trainId={TrainId} positions=[{Positions}]",
+                trainId, string.Join(", ", beforePositions));
 
-        return true;
+            // Reorder remaining wagons in this train sequentially (1, 2, 3...)
+            var reordered = await ReorderTrainWagonsAsync(connection, trainId, transaction, cancellationToken);
+
+            // Log positions after reorder
+            var afterPositions = (await connection.QueryAsync<int>(
+                new CommandDefinition(debugSql, new { trainId }, transaction: transaction, cancellationToken: cancellationToken))).ToList();
+            _logger.LogInformation("RemoveFromTrain after reorder ({Count} wagons): trainId={TrainId} positions=[{Positions}]",
+                reordered, trainId, string.Join(", ", afterPositions));
+
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 
     public async Task<bool> CreateWagonAsync(string inventoryNumber, CancellationToken cancellationToken)
@@ -403,10 +465,10 @@ WHERE e.""Type"" = 1
         if (inventoryNumber.Length == 0)
             throw new InvalidOperationException("Инвентарный номер не может быть пустым");
 
-        const string checkSql = @"SELECT COUNT(*) FROM ""Epc"" WHERE TRIM(""Number"") = @inventoryNumber AND ""Type"" = 1";
+        const string checkSql = @"SELECT COUNT(*) FROM ""Epc"" WHERE TRIM(""Number"") = @inventoryNumber";
         const string insertSql = @"
-            INSERT INTO ""Epc"" (""Id"", ""Number"", ""Type"")
-            VALUES ((SELECT COALESCE(MAX(""Id""), 0) + 1 FROM ""Epc""), RPAD(@inventoryNumber, 8), 1)";
+            INSERT INTO ""Epc"" (""Id"", ""Number"")
+            VALUES ((SELECT COALESCE(MAX(""Id""), 0) + 1 FROM ""Epc""), RPAD(@inventoryNumber, 8))";
 
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
@@ -421,6 +483,29 @@ WHERE e.""Type"" = 1
             new CommandDefinition(insertSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
 
         return inserted > 0;
+    }
+
+    private static async Task<int> ReorderTrainWagonsAsync(NpgsqlConnection connection, int trainId, NpgsqlTransaction? transaction, CancellationToken cancellationToken)
+    {
+        const string selectSql = @"
+            SELECT ""EpcId"" FROM ""TrainWagon""
+            WHERE ""TrainId"" = @trainId
+            ORDER BY ""PositionInTrain"" ASC";
+
+        var epcIds = (await connection.QueryAsync<long>(
+            new CommandDefinition(selectSql, new { trainId }, transaction: transaction, cancellationToken: cancellationToken))).ToList();
+
+        const string updateSql = @"
+            UPDATE ""TrainWagon"" SET ""PositionInTrain"" = @pos
+            WHERE ""TrainId"" = @trainId AND ""EpcId"" = @epcId";
+
+        for (int i = 0; i < epcIds.Count; i++)
+        {
+            await connection.ExecuteAsync(
+                new CommandDefinition(updateSql, new { pos = i + 1, trainId, epcId = epcIds[i] }, transaction: transaction, cancellationToken: cancellationToken));
+        }
+
+        return epcIds.Count;
     }
 
     private class WagonRow

@@ -14,7 +14,7 @@ public sealed class StationRepository : IStationRepository
        (SELECT COUNT(*)::int FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath"" WHERE p.""IdStation""=s.""Id"" AND ee.""Type""=1) AS ""TotalDepartures"",
        (SELECT COUNT(*)::int FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath"" WHERE p.""IdStation""=s.""Id"" AND ee.""Type""=0) AS ""TotalArrivals"",
        (SELECT COUNT(*)::int FROM ""Train"" t WHERE t.""StationId""=s.""Id"") AS ""TotalTrains"",
-       (SELECT COUNT(DISTINCT ee.""IdEpc"")::int FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath"" JOIN ""Epc"" e ON e.""Id""=ee.""IdEpc"" AND e.""Type""=1 WHERE p.""IdStation""=s.""Id"") AS ""TotalWagons""
+       (SELECT COUNT(DISTINCT ee.""IdEpc"")::int FROM ""EpcEvent"" ee JOIN ""Path"" p ON p.""Id""=ee.""IdPath"" JOIN ""Epc"" e ON e.""Id""=ee.""IdEpc"" WHERE p.""IdStation""=s.""Id"") AS ""TotalWagons""
 FROM ""Station"" s WHERE s.""Id""=@stationId;";
 
     private const string DailyStatsSql = @"

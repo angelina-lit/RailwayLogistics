@@ -695,6 +695,7 @@ else if (!Model.HasSearched && !Model.HasError)
             const result = await response.json();
 
             if (result.success) {
+                const oldTrainId = currentWagonData.trainId;
                 currentWagonData.trainId = newTrainId;
                 currentWagonData.position = position;
                 currentWagonData.trainNumber = trainNumber;
@@ -710,12 +711,26 @@ else if (!Model.HasSearched && !Model.HasError)
                 showWagonView();
                 updateWagonRowInTable();
                 showAlert('success', 'Вагон успешно обновлен!');
+                if (oldTrainId && oldTrainId !== newTrainId) await refreshTrainWagonPositions(oldTrainId);
             } else {
                 showAlert('error', result.message);
             }
         } catch (err) {
             showAlert('error', err.message);
         }
+    }
+
+    async function refreshTrainWagonPositions(trainId) {
+        if (!trainId) return;
+        try {
+            const resp = await fetch(`/Trains/Detail?id=${trainId}`);
+            const data = await resp.json();
+            if (data.error) return;
+            (data.wagons || []).forEach(w => {
+                const row = document.querySelector(`.wagon-row[data-epc="${w.inventoryNumber.trim()}"]`);
+                if (row) row.dataset.position = w.positionInTrain;
+            });
+        } catch { /* ignore */ }
     }
 
     function updateWagonRowInTable() {
@@ -773,11 +788,12 @@ else if (!Model.HasSearched && !Model.HasError)
     async function confirmRemoveFromTrain() {
         bootstrap.Modal.getInstance(document.getElementById('removeFromTrainModal'))?.hide();
         if (!currentWagonData || !currentWagonData.trainId) return;
+        const oldTrainId = currentWagonData.trainId;
         try {
             const response = await fetch(`/Wagons/RemoveFromTrain?inventoryNumber=${encodeURIComponent(currentWagonData.epc)}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ trainId: currentWagonData.trainId })
+                body: JSON.stringify({ trainId: oldTrainId })
             });
 
             const result = await response.json();
@@ -796,6 +812,7 @@ else if (!Model.HasSearched && !Model.HasError)
                 showWagonView();
                 updateWagonRowInTable();
                 showAlert('success', 'Вагон удален из поезда. Позиции пересчитаны.');
+                await refreshTrainWagonPositions(oldTrainId);
             } else {
                 showAlert('error', result.message);
             }
@@ -828,6 +845,7 @@ else if (!Model.HasSearched && !Model.HasError)
     async function confirmDeleteWagon() {
         bootstrap.Modal.getInstance(document.getElementById('deleteWagonModal'))?.hide();
         if (!currentWagonData) return;
+        const oldTrainId = currentWagonData.trainId;
         try {
             const response = await fetch(`/Wagons/Delete?inventoryNumber=${encodeURIComponent(currentWagonData.epc)}`, {
                 method: 'POST'
@@ -839,6 +857,7 @@ else if (!Model.HasSearched && !Model.HasError)
                 const row = document.querySelector(`.wagon-row[data-epc="${currentWagonData.epc}"]`);
                 if (row) row.remove();
                 bootstrap.Modal.getInstance(document.getElementById('wagonModal'))?.hide();
+                if (oldTrainId) await refreshTrainWagonPositions(oldTrainId);
             } else {
                 showAlert('error', result.message);
             }
