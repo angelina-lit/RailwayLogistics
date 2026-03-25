@@ -36,6 +36,11 @@ internal sealed class UpdateWagonEndpoint : IEndpoint
                 request.TrainId = dto.TrainId.Value;
             }
 
+            if (dto.StationId.HasValue)
+            {
+                request.StationId = dto.StationId.Value;
+            }
+
             var response = await grpcClient.UpdateWagonAsync(request, cancellationToken: cancellationToken);
 
             if (!response.Success)
@@ -62,5 +67,6 @@ internal sealed class UpdateWagonEndpoint : IEndpoint
 
 public record UpdateWagonDto(
     int? TrainId,
-    int PositionInTrain
+    int PositionInTrain,
+    int? StationId = null
 );

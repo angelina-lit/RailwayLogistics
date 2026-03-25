@@ -65,12 +65,14 @@ public record WagonDetailDto(
     string EventType,
     int? TrainId,
     string TrainNumber,
-    int PositionInTrain
+    int PositionInTrain,
+    int? ManualStationId = null
 );
 
 public record UpdateWagonRequest(
     int? TrainId,
-    int PositionInTrain
+    int PositionInTrain,
+    int? StationId = null
 );
 
 public record WagonUpdateResponse(

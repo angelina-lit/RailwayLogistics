@@ -115,6 +115,36 @@
             box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
             color: #fff;
         }
+        .btn-danger-custom {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            border: none;
+            color: #fff;
+            font-weight: 600;
+            padding: 0.65rem 1.75rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .btn-danger-custom:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.35);
+            color: #fff;
+        }
+        .btn-cancel-custom {
+            background: linear-gradient(135deg, #4b5563, #374151);
+            border: none;
+            color: #fff;
+            font-weight: 600;
+            padding: 0.65rem 1.75rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .btn-cancel-custom:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(75, 85, 99, 0.35);
+            color: #fff;
+        }
         .data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
         .data-table thead th {
             background: #151524;
@@ -162,6 +192,12 @@
             padding: 0.25rem 0.65rem; border-radius: 6px;
             font-size: 0.75rem; font-weight: 500;
             background: rgba(251, 191, 36, 0.15); color: #fbbf24;
+        }
+        .badge-parked {
+            display: inline-flex; align-items: center;
+            padding: 0.25rem 0.65rem; border-radius: 6px;
+            font-size: 0.75rem; font-weight: 500;
+            background: rgba(148, 163, 184, 0.15); color: #94a3b8;
         }
         .badge-train {
             display: inline-flex; align-items: center;
@@ -218,6 +254,7 @@
         .table-wrapper::-webkit-scrollbar { width: 6px; }
         .table-wrapper::-webkit-scrollbar-track { background: transparent; }
         .table-wrapper::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        .modal-footer .btn { min-width: 120px; }
     </style>
 </head>
 <body>

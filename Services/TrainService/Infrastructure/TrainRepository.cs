@@ -62,6 +62,7 @@ ORDER BY t.""Number"";";
               AND (
                   (t.""DepartureTimeUtc"" IS NOT NULL AND t.""DepartureTimeUtc"" BETWEEN @startUtc AND @endUtc)
                   OR (t.""ArrivalTimeUtc"" IS NOT NULL AND t.""ArrivalTimeUtc"" BETWEEN @startUtc AND @endUtc)
+                  OR (t.""DepartureTimeUtc"" IS NULL AND t.""ArrivalTimeUtc"" IS NULL)
               )
             ORDER BY COALESCE(t.""DepartureTimeUtc"", t.""ArrivalTimeUtc"")";
         

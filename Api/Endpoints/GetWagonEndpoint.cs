@@ -38,7 +38,8 @@ internal sealed class GetWagonEndpoint : IEndpoint
                 eventType = response.EventType,
                 trainId = response.HasTrainId ? (int?)response.TrainId : null,
                 trainNumber = response.TrainNumber,
-                positionInTrain = response.PositionInTrain
+                positionInTrain = response.PositionInTrain,
+                manualStationId = response.HasManualStationId ? (int?)response.ManualStationId : null
             };
 
             return Results.Ok(result);

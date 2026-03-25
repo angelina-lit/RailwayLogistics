@@ -82,6 +82,7 @@
     </div>
 </div>
 
+<div id="wagonsResults">
 @if (Model.Wagons.Any())
 {
     <div class="glass-card">
@@ -139,9 +140,13 @@
                                 {
                                     <span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Прибыл</span>
                                 }
-                                else
+                                else if (wagon.EventType == "NoStation")
                                 {
                                     <span style="opacity:0.4">—</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-parked"><i class="bi bi-p-circle me-1"></i>На стоянке</span>
                                 }
                             </td>
                             <td>
@@ -156,8 +161,18 @@
                                     <span style="opacity:0.4">—</span>
                                 }
                             </td>
-                            <td>@(wagon.DepartureTimeLocal != DateTime.MinValue ? wagon.DepartureTimeLocal.ToString("dd.MM.yyyy HH:mm") : "—")</td>
-                            <td>@(wagon.ArrivalTimeLocal.HasValue && wagon.ArrivalTimeLocal != DateTime.MinValue ? wagon.ArrivalTimeLocal.Value.ToString("dd.MM.yyyy HH:mm") : "—")</td>
+                            <td>
+                                @if (wagon.DepartureTimeLocal != DateTime.MinValue)
+                                { @wagon.DepartureTimeLocal.ToString("dd.MM.yyyy HH:mm") }
+                                else
+                                { <span style="opacity:0.4">—</span> }
+                            </td>
+                            <td>
+                                @if (wagon.ArrivalTimeLocal.HasValue && wagon.ArrivalTimeLocal != DateTime.MinValue)
+                                { @wagon.ArrivalTimeLocal.Value.ToString("dd.MM.yyyy HH:mm") }
+                                else
+                                { <span style="opacity:0.4">—</span> }
+                            </td>
                         </tr>
                     }
                 </tbody>
@@ -177,13 +192,14 @@ else if (Model.HasSearched && !Model.HasError)
 }
 else if (!Model.HasSearched && !Model.HasError)
 {
-    <div class="glass-card">
+    <div class="glass-card" id="wagonsPlaceholder">
         <div class="empty-state">
             <i class="bi bi-train-front"></i>
             <p>Выберите параметры поиска и нажмите <strong>Найти</strong>.</p>
         </div>
     </div>
 }
+</div>
 
 <!-- Модальное окно вагона -->
 <div class="modal fade" id="wagonModal" tabindex="-1" aria-hidden="true">
@@ -196,7 +212,7 @@ else if (!Model.HasSearched && !Model.HasError)
             <div class="modal-body" id="wagonModalBody">
             </div>
             <div class="modal-footer border-0" id="wagonModalFooter">
-                <button type="button" class="btn btn-danger" id="deleteWagonBtn" onclick="deleteWagon()">
+                <button type="button" class="btn btn-danger-custom" id="deleteWagonBtn" onclick="deleteWagon()">
                     <i class="bi bi-trash me-1"></i>Удалить
                 </button>
                 <button type="button" class="btn btn-accent" id="editWagonBtn" onclick="editWagon()">
@@ -204,9 +220,51 @@ else if (!Model.HasSearched && !Model.HasError)
                 </button>
             </div>
             <div class="modal-footer border-0" id="wagonEditFooter" style="display:none;">
-                <button type="button" class="btn btn-secondary" onclick="cancelEditWagon()">Отмена</button>
+                <button type="button" class="btn btn-cancel-custom" onclick="cancelEditWagon()">Отмена</button>
                 <button type="button" class="btn btn-accent" onclick="saveWagonChanges()">
                     <i class="bi bi-check-lg me-1"></i>Сохранить
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модал подтверждения удаления из поезда -->
+<div class="modal fade" id="removeFromTrainModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content" style="background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;">
+            <div class="modal-header border-0">
+                <h5 class="modal-title"><i class="bi bi-train-front me-2"></i>Удалить из поезда</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="removeFromTrainModalBody">
+                <p class="mb-0">Удалить вагон из поезда? Позиции остальных вагонов будут пересчитаны.</p>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-cancel-custom" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-danger-custom" id="confirmRemoveFromTrainBtn" onclick="confirmRemoveFromTrain()">
+                    <i class="bi bi-x-circle me-1"></i>Удалить
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модал подтверждения удаления вагона -->
+<div class="modal fade" id="deleteWagonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content" style="background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;">
+            <div class="modal-header border-0">
+                <h5 class="modal-title"><i class="bi bi-trash me-2"></i>Удалить вагон</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="deleteWagonModalBody">
+                <p class="mb-0">Вы уверены? Это действие необратимо.</p>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-cancel-custom" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-danger-custom" onclick="confirmDeleteWagon()">
+                    <i class="bi bi-trash me-1"></i>Удалить
                 </button>
             </div>
         </div>
@@ -244,7 +302,7 @@ else if (!Model.HasSearched && !Model.HasError)
                 </div>
             </div>
             <div class="modal-footer border-0">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-cancel-custom" data-bs-dismiss="modal">Отмена</button>
                 <button type="button" class="btn btn-accent" onclick="saveNewWagon()">
                     <i class="bi bi-plus-lg me-1"></i>Создать
                 </button>
@@ -366,9 +424,38 @@ else if (!Model.HasSearched && !Model.HasError)
         });
     })();
 
+    const hasSearched = @Model.HasSearched.ToString().ToLower();
+    const hasResults = @Model.Wagons.Any().ToString().ToLower();
+    const dash = '<span style="opacity:0.4">—</span>';
+    const displayTz = '@Html.Raw(Model.SearchCriteria.TimeZone)';
+
+    // "2024-01-15 10:30:00" → "15.01.2024 10:30"
+    function formatLocalDate(str) {
+        if (!str) return '';
+        const m = str.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+        return m ? `${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}` : str;
+    }
+
+    // UTC ISO string → display timezone "dd.MM.yyyy HH:mm"
+    function formatUtcInTz(utcStr, tz) {
+        if (!utcStr || utcStr.startsWith('0001')) return '';
+        try {
+            const dt = new Date(utcStr);
+            if (isNaN(dt)) return '';
+            const parts = new Intl.DateTimeFormat('ru-RU', {
+                timeZone: tz || 'UTC',
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', hour12: false
+            }).formatToParts(dt);
+            const p = {};
+            parts.forEach(x => { if (x.type !== 'literal') p[x.type] = x.value; });
+            return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+        } catch { return ''; }
+    }
+
     let currentWagonData = null;
 
-    document.querySelectorAll('.wagon-row').forEach(row => {
+    function initWagonRow(row) {
         row.addEventListener('click', function () {
             const d = this.dataset;
             currentWagonData = {
@@ -377,22 +464,27 @@ else if (!Model.HasSearched && !Model.HasError)
                 event: d.event,
                 trainId: d.trainId ? parseInt(d.trainId) : null,
                 trainNumber: d.trainNumber,
-                position: parseInt(d.position)
+                position: parseInt(d.position) || 0,
+                manualStationId: d.manualStationId ? parseInt(d.manualStationId) : null,
+                depLocal: d.depLocal || '',
+                arrLocal: d.arrLocal || ''
             };
-            
             showWagonView();
             new bootstrap.Modal(document.getElementById('wagonModal')).show();
         });
-    });
+    }
+
+    document.querySelectorAll('.wagon-row').forEach(initWagonRow);
 
     function showWagonView() {
         if (!currentWagonData) return;
 
         const d = currentWagonData;
-        const evRu = d.event === 'Departed' ? 'Отправлен' : d.event === 'Arrived' ? 'Прибыл' : '—';
+        const evRu = d.event === 'Departed' ? 'Отправлен' : d.event === 'Arrived' ? 'Прибыл' : d.event === 'NoStation' ? '—' : 'На стоянке';
         let trainHtml = '<span style="opacity:0.4">Не привязан</span>';
         if (d.trainId) {
-            trainHtml = `<span class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</span> &nbsp; Позиция: <strong>${d.position}</strong>`;
+            const posHtml = d.position > 0 ? ` &nbsp; Позиция: <strong>${d.position}</strong>` : ` &nbsp; Позиция: <span style="opacity:0.4">—</span>`;
+            trainHtml = `<span class="badge-train"><i class="bi bi-train-front me-1"></i>${d.trainNumber}</span>${posHtml}`;
         }
 
         document.getElementById('wagonModalBody').innerHTML = `
@@ -418,7 +510,9 @@ else if (!Model.HasSearched && !Model.HasError)
                             ? '<span class="badge-departed"><i class="bi bi-box-arrow-right me-1"></i>Отправлен</span>'
                             : d.event === 'Arrived'
                             ? '<span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Прибыл</span>'
-                            : '<span style="opacity:0.4">—</span>'
+                            : d.event === 'NoStation'
+                            ? '<span style="opacity:0.4">—</span>'
+                            : '<span class="badge-parked"><i class="bi bi-p-circle me-1"></i>На стоянке</span>'
                         }
                     </div>
                 </div>
@@ -442,37 +536,92 @@ else if (!Model.HasSearched && !Model.HasError)
 
     async function editWagon() {
         if (!currentWagonData) return;
-        
+
         try {
-            // Загружаем список поездов
-            const trainsResponse = await fetch('/Wagons/GetTrains');
+            const [trainsResponse, stationsResponse, detailResponse] = await Promise.all([
+                fetch('/Wagons/GetTrains'),
+                fetch('/Stations/GetStations'),
+                fetch('/Wagons/Detail?inventoryNumber=' + encodeURIComponent(currentWagonData.epc))
+            ]);
             if (!trainsResponse.ok) throw new Error('Не удалось загрузить список поездов');
+            if (!stationsResponse.ok) throw new Error('Не удалось загрузить список станций');
             const trains = await trainsResponse.json();
-            
-            const trainOptions = trains.map(t => 
+            const stations = await stationsResponse.json();
+            if (detailResponse.ok) {
+                const detail = await detailResponse.json();
+                currentWagonData.manualStationId = detail.manualStationId ? parseInt(detail.manualStationId) : null;
+            }
+
+            const trainOptions = trains.map(t =>
                 `<option value="${t.id}" ${currentWagonData.trainId === t.id ? 'selected' : ''}>${t.number}</option>`
             ).join('');
-            
+
+            const stationOptions = stations.map(s =>
+                `<option value="${s.id}" ${currentWagonData.manualStationId === s.id ? 'selected' : ''}>${s.name}</option>`
+            ).join('');
+
             document.getElementById('wagonEditMode').innerHTML = `
                 <div class="mb-3">
                     <label class="form-label">Поезд</label>
-                    <select id="editWagonTrainId" class="form-select">
+                    <select id="editWagonTrainId" class="form-select" onchange="onEditTrainChange(this)">
                         <option value="">Не привязан</option>
                         ${trainOptions}
                     </select>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">Позиция в поезде</label>
-                    <input type="number" id="editWagonPosition" class="form-control" value="${currentWagonData.position}" min="0" />
+                <div id="editPositionInfo" style="font-size:0.85rem; color:var(--text-secondary); margin-top:-0.5rem; margin-bottom:0.75rem;"></div>
+                <div class="mb-3" id="editStationRow">
+                    <label class="form-label">Станция (если не в поезде)</label>
+                    <select id="editWagonStationId" class="form-select">
+                        <option value="">Не задана</option>
+                        ${stationOptions}
+                    </select>
                 </div>
             `;
-            
+
+            // Init position info and station visibility
+            const sel = document.getElementById('editWagonTrainId');
+            await onEditTrainChange(sel);
+
             document.getElementById('wagonViewMode').style.display = 'none';
             document.getElementById('wagonEditMode').style.display = 'block';
             document.getElementById('wagonModalFooter').style.display = 'none';
             document.getElementById('wagonEditFooter').style.display = 'flex';
         } catch (err) {
-            alert('Ошибка загрузки данных: ' + err.message);
+            showAlert('error', 'Ошибка загрузки данных: ' + err.message);
+        }
+    }
+
+    async function onEditTrainChange(sel) {
+        const info = document.getElementById('editPositionInfo');
+        const stationRow = document.getElementById('editStationRow');
+        if (!info) return;
+
+        if (!sel.value) {
+            info.textContent = '';
+            if (stationRow) stationRow.style.display = 'block';
+            return;
+        }
+
+        // Hide manual station when train is selected
+        if (stationRow) stationRow.style.display = 'none';
+
+        const trainId = parseInt(sel.value);
+        // Same train — keep current position
+        if (currentWagonData.trainId === trainId && currentWagonData.position > 0) {
+            info.textContent = `Текущая позиция: ${currentWagonData.position}`;
+            return;
+        }
+        try {
+            const r = await fetch('/Wagons/TrainDetail?id=' + trainId);
+            const d = await r.json();
+            const wagons = d.wagons || [];
+            const maxPos = wagons.length > 0 ? Math.max(...wagons.map(w => w.positionInTrain)) : 0;
+            const nextPos = maxPos + 1;
+            info.textContent = `Позиция будет: ${nextPos}`;
+            // Store train station name for UI update
+            sel._trainStationName = d.stationName || '';
+        } catch {
+            info.textContent = '';
         }
     }
 
@@ -486,12 +635,54 @@ else if (!Model.HasSearched && !Model.HasError)
     async function saveWagonChanges() {
         if (!currentWagonData) return;
 
-        const trainIdValue = document.getElementById('editWagonTrainId').value;
-        const position = parseInt(document.getElementById('editWagonPosition').value);
+        const trainSelect = document.getElementById('editWagonTrainId');
+        const trainIdValue = trainSelect.value;
+        const trainNumber = trainIdValue ? trainSelect.options[trainSelect.selectedIndex].text : '';
+        const newTrainId = trainIdValue ? parseInt(trainIdValue) : null;
+
+        // Station: from train if attached, from dropdown if not
+        const stationSelect = document.getElementById('editWagonStationId');
+        let newStationId = null;
+        let newStationName = '';
+        let newEventType = 'NoStation';
+
+        // Auto-calculate position and determine event type from train status
+        let position = 0;
+        let trainDepUtc = null;
+        let trainArrUtc = null;
+        if (newTrainId) {
+            try {
+                const r = await fetch('/Wagons/TrainDetail?id=' + newTrainId);
+                const d = await r.json();
+                newStationName = d.stationName || '';
+                trainDepUtc = d.departureTimeUtc || null;
+                trainArrUtc = d.arrivalTimeUtc || null;
+                // Event type from train status
+                if (d.status === 1) newEventType = 'Departed';
+                else if (d.status === 2) newEventType = 'Arrived';
+                else newEventType = 'Parked';
+                // Position: same train → keep current; new train → max+1 (server also calculates this)
+                if (currentWagonData.trainId === newTrainId && currentWagonData.position > 0) {
+                    position = currentWagonData.position;
+                } else {
+                    const wagons = d.wagons || [];
+                    const maxPos = wagons.length > 0 ? Math.max(...wagons.map(w => w.positionInTrain)) : 0;
+                    position = maxPos + 1;
+                }
+            } catch {
+                position = 1;
+                newEventType = 'Parked';
+            }
+        } else if (stationSelect && stationSelect.value) {
+            newStationId = parseInt(stationSelect.value);
+            newStationName = stationSelect.options[stationSelect.selectedIndex].text;
+            newEventType = 'Parked';
+        }
 
         const request = {
-            trainId: trainIdValue ? parseInt(trainIdValue) : null,
-            positionInTrain: position
+            trainId: newTrainId,
+            positionInTrain: position,
+            stationId: newStationId
         };
 
         try {
@@ -504,9 +695,20 @@ else if (!Model.HasSearched && !Model.HasError)
             const result = await response.json();
 
             if (result.success) {
-                currentWagonData.trainId = request.trainId;
+                currentWagonData.trainId = newTrainId;
                 currentWagonData.position = position;
-                cancelEditWagon();
+                currentWagonData.trainNumber = trainNumber;
+                currentWagonData.station = newStationName;
+                currentWagonData.event = newEventType;
+                currentWagonData.manualStationId = newStationId;
+                currentWagonData.depLocal = newTrainId
+                    ? (formatUtcInTz(trainDepUtc, displayTz) || currentWagonData.depLocal)
+                    : '';
+                currentWagonData.arrLocal = newTrainId
+                    ? (formatUtcInTz(trainArrUtc, displayTz) || currentWagonData.arrLocal)
+                    : currentWagonData.arrLocal;
+                showWagonView();
+                updateWagonRowInTable();
                 showAlert('success', 'Вагон успешно обновлен!');
             } else {
                 showAlert('error', result.message);
@@ -516,11 +718,61 @@ else if (!Model.HasSearched && !Model.HasError)
         }
     }
 
-    async function removeFromTrain() {
+    function updateWagonRowInTable() {
+        if (!currentWagonData) return;
+        const row = document.querySelector(`.wagon-row[data-epc="${currentWagonData.epc}"]`);
+        if (!row) return;
+        row.dataset.trainId = currentWagonData.trainId || '';
+        row.dataset.position = currentWagonData.position || '0';
+        row.dataset.trainNumber = currentWagonData.trainNumber || '';
+        row.dataset.station = currentWagonData.station || '';
+        row.dataset.event = currentWagonData.event || 'NoStation';
+        const cells = row.querySelectorAll('td');
+        if (cells.length >= 4) {
+            // cell[1] = station
+            cells[1].innerHTML = currentWagonData.station
+                ? `<span class="badge-station">${currentWagonData.station}</span>`
+                : '<span style="opacity:0.4">—</span>';
+            // cell[2] = event badge
+            const ev = currentWagonData.event;
+            cells[2].innerHTML = ev === 'Departed'
+                ? '<span class="badge-departed"><i class="bi bi-box-arrow-right me-1"></i>Отправлен</span>'
+                : ev === 'Arrived'
+                ? '<span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Прибыл</span>'
+                : ev === 'NoStation'
+                ? '<span style="opacity:0.4">—</span>'
+                : '<span class="badge-parked"><i class="bi bi-p-circle me-1"></i>На стоянке</span>';
+            // cell[3] = train
+            cells[3].innerHTML = currentWagonData.trainId
+                ? `<span class="badge-train"><i class="bi bi-train-front me-1"></i>${currentWagonData.trainNumber}</span>`
+                : '<span style="opacity:0.4">—</span>';
+            // cell[4] = departure time
+            if (cells.length >= 5) {
+                cells[4].innerHTML = currentWagonData.depLocal
+                    ? formatLocalDate(currentWagonData.depLocal)
+                    : '<span style="opacity:0.4">—</span>';
+                row.dataset.depLocal = currentWagonData.depLocal || '';
+            }
+            // cell[5] = arrival time
+            if (cells.length >= 6) {
+                cells[5].innerHTML = currentWagonData.arrLocal
+                    ? formatLocalDate(currentWagonData.arrLocal)
+                    : '<span style="opacity:0.4">—</span>';
+                row.dataset.arrLocal = currentWagonData.arrLocal || '';
+            }
+        }
+    }
+
+    function removeFromTrain() {
         if (!currentWagonData || !currentWagonData.trainId) return;
+        document.getElementById('removeFromTrainModalBody').innerHTML =
+            `<p class="mb-0">Удалить вагон <strong>${currentWagonData.epc.trim()}</strong> из поезда <strong>${currentWagonData.trainNumber}</strong>? Позиции остальных вагонов будут пересчитаны.</p>`;
+        new bootstrap.Modal(document.getElementById('removeFromTrainModal')).show();
+    }
 
-        if (!confirm(`Удалить вагон ${currentWagonData.epc} из поезда ${currentWagonData.trainNumber}? Позиции остальных вагонов будут пересчитаны.`)) return;
-
+    async function confirmRemoveFromTrain() {
+        bootstrap.Modal.getInstance(document.getElementById('removeFromTrainModal'))?.hide();
+        if (!currentWagonData || !currentWagonData.trainId) return;
         try {
             const response = await fetch(`/Wagons/RemoveFromTrain?inventoryNumber=${encodeURIComponent(currentWagonData.epc)}`, {
                 method: 'POST',
@@ -534,7 +786,15 @@ else if (!Model.HasSearched && !Model.HasError)
                 currentWagonData.trainId = null;
                 currentWagonData.trainNumber = '';
                 currentWagonData.position = 0;
+                currentWagonData.depLocal = '';  // время отправления было из поезда
+                if (currentWagonData.manualStationId) {
+                    currentWagonData.event = 'Parked';
+                } else {
+                    currentWagonData.station = '';
+                    currentWagonData.event = 'NoStation';
+                }
                 showWagonView();
+                updateWagonRowInTable();
                 showAlert('success', 'Вагон удален из поезда. Позиции пересчитаны.');
             } else {
                 showAlert('error', result.message);
@@ -558,29 +818,32 @@ else if (!Model.HasSearched && !Model.HasError)
         }
     }
 
-    async function deleteWagon() {
+    function deleteWagon() {
         if (!currentWagonData) return;
-        
-        if (!confirm(`Вы уверены, что хотите удалить вагон ${currentWagonData.epc}?`)) {
-            return;
-        }
-        
+        document.getElementById('deleteWagonModalBody').innerHTML =
+            `<p class="mb-0">Удалить вагон <strong>${currentWagonData.epc.trim()}</strong>? Это действие необратимо.</p>`;
+        new bootstrap.Modal(document.getElementById('deleteWagonModal')).show();
+    }
+
+    async function confirmDeleteWagon() {
+        bootstrap.Modal.getInstance(document.getElementById('deleteWagonModal'))?.hide();
+        if (!currentWagonData) return;
         try {
             const response = await fetch(`/Wagons/Delete?inventoryNumber=${encodeURIComponent(currentWagonData.epc)}`, {
                 method: 'POST'
             });
-            
+
             const result = await response.json();
-            
+
             if (result.success) {
-                alert('Вагон успешно удален!');
-                bootstrap.Modal.getInstance(document.getElementById('wagonModal')).hide();
-                location.reload(); // Перезагружаем страницу для обновления данных
+                const row = document.querySelector(`.wagon-row[data-epc="${currentWagonData.epc}"]`);
+                if (row) row.remove();
+                bootstrap.Modal.getInstance(document.getElementById('wagonModal'))?.hide();
             } else {
-                alert('Ошибка удаления: ' + result.message);
+                showAlert('error', result.message);
             }
         } catch (err) {
-            alert('Ошибка: ' + err.message);
+            showAlert('error', err.message);
         }
     }
 
@@ -611,7 +874,7 @@ else if (!Model.HasSearched && !Model.HasError)
 
             if (result.success) {
                 bootstrap.Modal.getInstance(document.getElementById('createWagonModal')).hide();
-                location.reload();
+                addNewWagonRow(number.toUpperCase());
             } else {
                 alertEl.className = 'alert alert-danger mb-3';
                 alertEl.textContent = result.message || 'Ошибка создания';
@@ -619,6 +882,50 @@ else if (!Model.HasSearched && !Model.HasError)
         } catch (err) {
             alertEl.className = 'alert alert-danger mb-3';
             alertEl.textContent = 'Ошибка: ' + err.message;
+        }
+    }
+
+    function addNewWagonRow(inventoryNumber) {
+        const rowHtml = `<tr class="wagon-row" style="cursor:pointer"
+            data-epc="${inventoryNumber}"
+            data-station="" data-event="None"
+            data-dep-utc="" data-dep-local=""
+            data-arr-utc="" data-arr-local=""
+            data-train-id="" data-train-number="" data-position="0" data-event="NoStation">
+            <td><span class="badge-epc">${inventoryNumber}</span></td>
+            <td>${dash}</td>
+            <td>${dash}</td>
+            <td>${dash}</td>
+            <td>${dash}</td>
+            <td>${dash}</td>
+        </tr>`;
+
+        const tbody = document.querySelector('#wagonsTable tbody');
+        if (tbody) {
+            // Search was done and list is not empty — prepend
+            tbody.insertAdjacentHTML('afterbegin', rowHtml);
+            initWagonRow(tbody.rows[0]);
+        } else {
+            // No search yet or empty results — create results section
+            const tz = document.getElementById('TimeZone')?.value || 'UTC';
+            document.getElementById('wagonsResults').innerHTML = `
+                <div class="glass-card">
+                    <div class="glass-card-header">
+                        <div class="icon-badge"><i class="bi bi-table text-white"></i></div>
+                        <h5>Результаты</h5>
+                        <span class="stat-pill ms-auto"><i class="bi bi-box-seam"></i> 1 вагон</span>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table" id="wagonsTable">
+                            <thead><tr>
+                                <th>Инв. номер</th><th>Станция</th><th>Событие</th>
+                                <th>Поезд</th><th>Отправление (${tz})</th><th>Прибытие (${tz})</th>
+                            </tr></thead>
+                            <tbody>${rowHtml}</tbody>
+                        </table>
+                    </div>
+                </div>`;
+            initWagonRow(document.querySelector('#wagonsTable tbody tr'));
         }
     }
 
@@ -636,10 +943,20 @@ else if (!Model.HasSearched && !Model.HasError)
                 }
                 const depUtc = data.departureTimeUtc && !data.departureTimeUtc.startsWith('0001') ? new Date(data.departureTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
                 const arrUtc = data.arrivalTimeUtc && !data.arrivalTimeUtc.startsWith('0001') ? new Date(data.arrivalTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
+                const wagons = data.wagons || [];
                 let wagonRows = '';
-                (data.wagons || []).forEach(w => {
-                    wagonRows += `<tr><td class="text-center"><strong>${w.positionInTrain}</strong></td><td><span class="badge-epc">${w.inventoryNumber}</span></td></tr>`;
+                wagons.forEach(w => {
+                    const pos = w.positionInTrain > 0 ? `<strong>${w.positionInTrain}</strong>` : '<span style="opacity:0.4">—</span>';
+                    wagonRows += `<tr><td class="text-center">${pos}</td><td><span class="badge-epc">${w.inventoryNumber}</span></td></tr>`;
                 });
+                const wagonsTableHtml = wagons.length
+                    ? `<div style="border-radius:8px; overflow:hidden; border:1px solid var(--border);">
+                           <table class="data-table" style="margin:0">
+                               <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>
+                               <tbody>${wagonRows}</tbody>
+                           </table>
+                       </div>`
+                    : `<div style="opacity:0.5; font-size:0.85rem; padding:0.5rem 0;">Нет вагонов</div>`;
                 body.innerHTML = `
                     <div class="row mb-3">
                         <div class="col-6">
@@ -663,12 +980,7 @@ else if (!Model.HasSearched && !Model.HasError)
                         <span style="opacity:0.6">Вагоны в составе</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span>
                         <span class="ms-2" style="opacity:0.5; font-size:0.8rem;"><i class="bi bi-arrow-clockwise me-1"></i>Актуальные данные</span>
                     </div>
-                    <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
-                        <table class="data-table" style="margin:0">
-                            <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>
-                            <tbody>${wagonRows}</tbody>
-                        </table>
-                    </div>
+                    <div class="mt-2">${wagonsTableHtml}</div>
                 `;
             })
             .catch(err => {

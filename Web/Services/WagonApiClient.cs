@@ -181,7 +181,7 @@ public class WagonApiClient : IWagonApiClient
     {
         try
         {
-            var response = await _httpClient.GetAsync($"/api/wagons/{inventoryNumber}", cancellationToken);
+            var response = await _httpClient.GetAsync($"/api/wagons/{Uri.EscapeDataString(inventoryNumber)}", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Failed to fetch wagon {InventoryNumber}: {StatusCode}", inventoryNumber, response.StatusCode);
@@ -189,7 +189,16 @@ public class WagonApiClient : IWagonApiClient
             }
 
             var content = await response.Content.ReadAsStringAsync(cancellationToken);
-            return JsonSerializer.Deserialize<WagonDetailDto>(content, JsonOptions);
+            var raw = JsonSerializer.Deserialize<System.Text.Json.JsonElement>(content, JsonOptions);
+            return new WagonDetailDto(
+                raw.GetProperty("inventoryNumber").GetString() ?? "",
+                raw.TryGetProperty("stationName", out var sn) ? sn.GetString() ?? "" : "",
+                raw.TryGetProperty("eventType", out var et) ? et.GetString() ?? "" : "",
+                raw.TryGetProperty("trainId", out var ti) && ti.ValueKind != System.Text.Json.JsonValueKind.Null ? ti.GetInt32() : null,
+                raw.TryGetProperty("trainNumber", out var tn) ? tn.GetString() ?? "" : "",
+                raw.TryGetProperty("positionInTrain", out var pos) ? pos.GetInt32() : 0,
+                raw.TryGetProperty("manualStationId", out var msi) && msi.ValueKind != System.Text.Json.JsonValueKind.Null ? msi.GetInt32() : null
+            );
         }
         catch (Exception ex)
         {
@@ -205,7 +214,7 @@ public class WagonApiClient : IWagonApiClient
             var json = JsonSerializer.Serialize(request, JsonOptions);
             var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.PutAsync($"/api/wagons/{inventoryNumber}", content, cancellationToken);
+            var response = await _httpClient.PutAsync($"/api/wagons/{Uri.EscapeDataString(inventoryNumber)}", content, cancellationToken);
             
             var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
             
@@ -229,7 +238,7 @@ public class WagonApiClient : IWagonApiClient
     {
         try
         {
-            var response = await _httpClient.DeleteAsync($"/api/wagons/{inventoryNumber}", cancellationToken);
+            var response = await _httpClient.DeleteAsync($"/api/wagons/{Uri.EscapeDataString(inventoryNumber)}", cancellationToken);
             
             var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
             
@@ -256,7 +265,7 @@ public class WagonApiClient : IWagonApiClient
             var json = JsonSerializer.Serialize(new { trainId }, JsonOptions);
             var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.PostAsync($"/api/wagons/{inventoryNumber}/remove-from-train", content, cancellationToken);
+            var response = await _httpClient.PostAsync($"/api/wagons/{Uri.EscapeDataString(inventoryNumber)}/remove-from-train", content, cancellationToken);
 
             var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
             var result = JsonSerializer.Deserialize<WagonUpdateResponse>(responseContent, JsonOptions);

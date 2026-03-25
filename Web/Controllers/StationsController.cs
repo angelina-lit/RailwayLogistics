@@ -84,4 +84,39 @@ public class StationsController : Controller
 
         return Json(trains);
     }
+
+    [HttpGet]
+    public async Task<IActionResult> GetStationWagons(int id, CancellationToken cancellationToken)
+    {
+        // Get station name to filter wagons by current location (not historical events)
+        var stations = await _apiClient.GetStationsAsync(cancellationToken);
+        var stationName = stations.FirstOrDefault(s => s.Id == id)?.Name;
+
+        var response = await _apiClient.GetWagonsAsync(
+            new DateTime(2000, 1, 1),
+            new DateTime(2099, 12, 31),
+            "UTC",
+            id,
+            0,
+            cancellationToken: cancellationToken);
+
+        if (!response.IsSuccess)
+            return Json(new { error = response.ErrorMessage });
+
+        // Only include wagons whose current StationName matches this station
+        // (excludes wagons with historical events here but now in trains at other stations)
+        var wagons = response.Wagons
+            .Where(w => string.IsNullOrEmpty(stationName) || w.StationName == stationName)
+            .Select(w => new
+            {
+                Epc = w.Epc,
+                EventType = w.EventType,
+                TrainNumber = w.TrainNumber,
+                TrainId = w.TrainId,
+                DepartureTimeUtc = w.DepartureTimeUtc != DateTime.MinValue ? w.DepartureTimeUtc.ToString("yyyy-MM-ddTHH:mm:ssZ") : (string?)null,
+                ArrivalTimeUtc = w.ArrivalTimeUtc.HasValue && w.ArrivalTimeUtc != DateTime.MinValue ? w.ArrivalTimeUtc.Value.ToString("yyyy-MM-ddTHH:mm:ssZ") : (string?)null
+            }).ToList();
+
+        return Json(wagons);
+    }
 }

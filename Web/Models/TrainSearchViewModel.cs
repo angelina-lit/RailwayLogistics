@@ -38,7 +38,8 @@ public class TrainSearchViewModel
     {
         new StatusOption(0, "Все"),
         new StatusOption(1, "Отправленные"),
-        new StatusOption(2, "Прибывшие")
+        new StatusOption(2, "Прибывшие"),
+        new StatusOption(3, "На стоянке")
     };
 
     public List<TrainOption> AvailableTrains { get; set; } = new();

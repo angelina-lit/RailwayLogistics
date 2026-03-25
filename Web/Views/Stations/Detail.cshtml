@@ -121,6 +121,39 @@
     </div>
 </div>
 
+<!-- Привязанные вагоны -->
+<div class="glass-card mb-4">
+    <div class="glass-card-header">
+        <div class="icon-badge"><i class="bi bi-box-seam text-white"></i></div>
+        <h5>Привязанные вагоны</h5>
+        <span class="stat-pill ms-auto" id="wagonCount">
+            <i class="bi bi-box-seam"></i>
+            <span id="wagonCountText">Загрузка...</span>
+        </span>
+    </div>
+    <div class="table-wrapper" style="max-height: 400px;">
+        <table class="data-table no-row-hover" id="stationWagonsTable">
+            <thead>
+                <tr>
+                    <th>Инв. номер</th>
+                    <th>Событие</th>
+                    <th>Поезд</th>
+                    <th>Отправление (UTC)</th>
+                    <th>Прибытие (UTC)</th>
+                </tr>
+            </thead>
+            <tbody id="stationWagonsBody">
+                <tr>
+                    <td colspan="5" class="text-center py-4">
+                        <div class="spinner-border spinner-border-sm text-light me-2" role="status"></div>
+                        Загрузка вагонов...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <!-- Диаграммы -->
 <div class="row g-4 mb-4">
     <div class="col-lg-4">
@@ -181,8 +214,27 @@
     const stationId = @Model.Id;
     let pieChart, barChart, lineChart, doughnutChart;
 
-    // Загружаем поезда при загрузке страницы
+    function eventBadge(eventType) {
+        if (eventType === 'Departed') return '<span class="badge-departed"><i class="bi bi-box-arrow-right me-1"></i>Отправлен</span>';
+        if (eventType === 'Arrived') return '<span class="badge-arrived"><i class="bi bi-box-arrow-in-right me-1"></i>Прибыл</span>';
+        if (eventType === 'NoStation') return '<span style="opacity:0.4">—</span>';
+        return '<span class="badge-parked"><i class="bi bi-p-circle me-1"></i>На стоянке</span>';
+    }
+
+    function stationStatusBadge(status) {
+        if (status === 1) return '<span class="badge-departed"><i class="bi bi-arrow-up-right me-1"></i>Отправлен</span>';
+        if (status === 2) return '<span class="badge-arrived"><i class="bi bi-arrow-down-left me-1"></i>Прибыл</span>';
+        return '<span class="badge-parked"><i class="bi bi-p-circle me-1"></i>На стоянке</span>';
+    }
+
+    function fmtUtcStr(iso) {
+        if (!iso || iso.startsWith('0001')) return '<span style="opacity:0.4">—</span>';
+        return new Date(iso).toISOString().replace('T', ' ').substring(0, 19);
+    }
+
+    // Загружаем поезда и вагоны при загрузке страницы
     loadStationTrains();
+    loadStationWagons();
 
     function loadStationTrains() {
         fetch(`/Stations/GetStationTrains?id=${stationId}`)
@@ -211,23 +263,15 @@
                 document.getElementById('trainCountText').textContent = data.length;
 
                 const rows = data.map(train => {
-                    const depUtc = train.departureTimeUtc && !train.departureTimeUtc.startsWith('0001') 
-                        ? new Date(train.departureTimeUtc).toISOString().replace('T', ' ').substring(0, 19) 
-                        : '—';
-                    const arrUtc = train.arrivalTimeUtc && !train.arrivalTimeUtc.startsWith('0001') 
-                        ? new Date(train.arrivalTimeUtc).toISOString().replace('T', ' ').substring(0, 19) 
-                        : '—';
-                    
-                    const statusBadge = train.status === 1 
-                        ? '<span class="badge-departed"><i class="bi bi-arrow-up-right me-1"></i>Отправлен</span>'
-                        : '<span class="badge-arrived"><i class="bi bi-arrow-down-left me-1"></i>Прибыл</span>';
+                    const depUtc = fmtUtcStr(train.departureTimeUtc);
+                    const arrUtc = fmtUtcStr(train.arrivalTimeUtc);
 
                     return `
                         <tr>
                             <td><span class="badge-train"><i class="bi bi-train-front me-1"></i>${train.number}</span></td>
                             <td>${depUtc}</td>
                             <td>${arrUtc}</td>
-                            <td>${statusBadge}</td>
+                            <td>${stationStatusBadge(train.status)}</td>
                             <td><span class="stat-pill"><i class="bi bi-box-seam"></i> ${train.wagonCount}</span></td>
                         </tr>
                     `;
@@ -243,6 +287,55 @@
                     </td></tr>
                 `;
                 document.getElementById('trainCountText').textContent = '0';
+            });
+    }
+
+    function loadStationWagons() {
+        fetch(`/Stations/GetStationWagons?id=${stationId}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('stationWagonsBody').innerHTML = `
+                        <tr><td colspan="5" class="text-center py-4" style="opacity:0.6">
+                            <i class="bi bi-exclamation-triangle me-2"></i>${data.error}
+                        </td></tr>`;
+                    document.getElementById('wagonCountText').textContent = '0';
+                    document.getElementById('totalWagons').textContent = '0';
+                    return;
+                }
+                if (!data || data.length === 0) {
+                    document.getElementById('stationWagonsBody').innerHTML = `
+                        <tr><td colspan="5" class="text-center py-4" style="opacity:0.6">
+                            <i class="bi bi-inbox me-2"></i>Нет вагонов на данной станции
+                        </td></tr>`;
+                    document.getElementById('wagonCountText').textContent = '0';
+                    document.getElementById('totalWagons').textContent = '0';
+                    return;
+                }
+                document.getElementById('wagonCountText').textContent = data.length;
+                document.getElementById('totalWagons').textContent = data.length.toLocaleString();
+                const rows = data.map(w => {
+                    const dep = fmtUtcStr(w.departureTimeUtc);
+                    const arr = fmtUtcStr(w.arrivalTimeUtc);
+                    const trainHtml = w.trainNumber
+                        ? `<span class="badge-train"><i class="bi bi-train-front me-1"></i>${w.trainNumber}</span>`
+                        : '<span style="opacity:0.4">—</span>';
+                    return `<tr>
+                        <td><span class="badge-epc">${w.epc}</span></td>
+                        <td>${eventBadge(w.eventType)}</td>
+                        <td>${trainHtml}</td>
+                        <td>${dep}</td>
+                        <td>${arr}</td>
+                    </tr>`;
+                }).join('');
+                document.getElementById('stationWagonsBody').innerHTML = rows;
+            })
+            .catch(err => {
+                document.getElementById('stationWagonsBody').innerHTML = `
+                    <tr><td colspan="5" class="text-center py-4" style="color:#f87171">
+                        <i class="bi bi-exclamation-triangle me-2"></i>Ошибка загрузки: ${err.message}
+                    </td></tr>`;
+                document.getElementById('wagonCountText').textContent = '0';
             });
     }
 
@@ -310,7 +403,6 @@
         }
         
         document.getElementById('totalTrains').textContent = uniqueTrains.size.toLocaleString();
-        document.getElementById('totalWagons').textContent = uniqueWagons.size.toLocaleString();
     }
 
     function renderCharts(dailyStats, totalDep, totalArr) {

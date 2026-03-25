@@ -165,7 +165,15 @@ public class WagonsController : Controller
         if (wagon == null)
             return Json(new { error = "Вагон не найден" });
 
-        return Json(wagon);
+        return Json(new {
+            inventoryNumber = wagon.InventoryNumber,
+            stationName = wagon.StationName,
+            eventType = wagon.EventType,
+            trainId = wagon.TrainId,
+            trainNumber = wagon.TrainNumber,
+            positionInTrain = wagon.PositionInTrain,
+            manualStationId = wagon.ManualStationId
+        });
     }
 
     [HttpPost]

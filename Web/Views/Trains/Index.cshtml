@@ -91,10 +91,11 @@
     </div>
 }
 
+<div id="trainsResults">
 <!-- Подсказка -->
 @if (!Model.HasSearched && string.IsNullOrEmpty(Model.ErrorMessage))
 {
-    <div class="glass-card">
+    <div class="glass-card" id="trainsPlaceholder">
         <div class="empty-state">
             <i class="bi bi-train-front"></i>
             <p>Выберите параметры поиска и нажмите <strong>Найти</strong>.</p>
@@ -161,8 +162,12 @@
                                     }
                                 </td>
                                 <td>
-                                    <span class="@(train.Status == 1 ? "badge-active" : "badge-completed")">
-                                        <i class="bi @(train.Status == 1 ? "bi-arrow-up-circle me-1" : "bi-arrow-down-circle me-1")"></i>@train.StatusText
+                                    @{
+                                        var statusClass = train.Status == 1 ? "badge-active" : train.Status == 2 ? "badge-completed" : "badge-parked";
+                                        var statusIcon = train.Status == 1 ? "bi-arrow-up-circle" : train.Status == 2 ? "bi-arrow-down-circle" : "bi-p-circle";
+                                    }
+                                    <span class="@statusClass">
+                                        <i class="bi @statusIcon me-1"></i>@train.StatusText
                                     </span>
                                 </td>
                                 <td>
@@ -186,6 +191,7 @@
         </div>
     </div>
 }
+</div>
 
 <!-- Модальное окно деталей поезда -->
 <div class="modal fade" id="trainModal" tabindex="-1" aria-labelledby="trainModalLabel" aria-hidden="true">
@@ -204,7 +210,7 @@
                 </button>
             </div>
             <div class="modal-footer border-0" id="trainEditFooter" style="display:none;">
-                <button type="button" class="btn btn-secondary" onclick="cancelEdit()">Отмена</button>
+                <button type="button" class="btn btn-cancel-custom" onclick="cancelEdit()">Отмена</button>
                 <button type="button" class="btn btn-accent" onclick="saveTrainChanges()">
                     <i class="bi bi-check-lg me-1"></i>Сохранить
                 </button>
@@ -238,6 +244,7 @@
                     <select class="form-select" id="newTrainStatus">
                         <option value="1">Отправлен</option>
                         <option value="2">Прибыл</option>
+                        <option value="3">На стоянке</option>
                     </select>
                 </div>
                 <div class="mb-3">
@@ -250,7 +257,7 @@
                 </div>
             </div>
             <div class="modal-footer border-0">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-cancel-custom" data-bs-dismiss="modal">Отмена</button>
                 <button type="button" class="btn btn-accent" onclick="saveNewTrain()">
                     <i class="bi bi-plus-lg me-1"></i>Создать
                 </button>
@@ -370,6 +377,12 @@
         });
     })();
 
+    function statusBadge(status) {
+        if (status === 1) return '<span class="badge-active"><i class="bi bi-arrow-up-circle me-1"></i>Отправлен</span>';
+        if (status === 2) return '<span class="badge-completed"><i class="bi bi-arrow-down-circle me-1"></i>Прибыл</span>';
+        return '<span class="badge-parked"><i class="bi bi-p-circle me-1"></i>На стоянке</span>';
+    }
+
     function fmtUtc(iso) {
         if (!iso || iso.startsWith('0001')) return '—';
         const d = new Date(iso);
@@ -393,21 +406,34 @@
                 }
                 const depUtc = data.departureTimeUtc && !data.departureTimeUtc.startsWith('0001') ? new Date(data.departureTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
                 const arrUtc = data.arrivalTimeUtc && !data.arrivalTimeUtc.startsWith('0001') ? new Date(data.arrivalTimeUtc).toISOString().replace('T', ' ').substring(0, 19) : '—';
+                const wagons = data.wagons || [];
                 let wagonRows = '';
-                (data.wagons || []).forEach(w => {
-                    wagonRows += `<tr><td class="text-center"><strong>${w.positionInTrain}</strong></td><td><span class="badge-epc">${w.inventoryNumber}</span></td></tr>`;
+                wagons.forEach(w => {
+                    const pos = w.positionInTrain > 0 ? `<strong>${w.positionInTrain}</strong>` : '<span style="opacity:0.4">—</span>';
+                    wagonRows += `<tr><td class="text-center">${pos}</td><td><span class="badge-epc">${w.inventoryNumber}</span></td></tr>`;
                 });
+                const wagonsTableHtml = wagons.length
+                    ? `<div style="border-radius:8px; overflow:hidden; border:1px solid var(--border);">
+                           <table class="data-table" style="margin:0">
+                               <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>
+                               <tbody>${wagonRows}</tbody>
+                           </table>
+                       </div>`
+                    : `<div style="opacity:0.5; font-size:0.85rem; padding:0.5rem 0;">Нет вагонов</div>`;
                 window.currentTrainData = data;
-                
+
                 // Показываем footer с кнопкой редактирования
                 const viewFooter = document.getElementById('trainModalFooter');
                 const editFooter = document.getElementById('trainEditFooter');
                 if (viewFooter) viewFooter.style.display = 'flex';
                 if (editFooter) editFooter.style.display = 'none';
-                
+
                 body.innerHTML = `
                     <div id="successAlert" class="alert alert-success d-none" role="alert">
                         <i class="bi bi-check-circle me-2"></i><span id="successMessage"></span>
+                    </div>
+                    <div id="errorAlert" class="alert alert-danger d-none" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i><span id="errorMessage"></span>
                     </div>
                     <div id="trainViewMode">
                         <div class="row mb-3">
@@ -429,17 +455,12 @@
                             </div>
                         </div>
                         <div class="mb-2">
-                            <span style="opacity:0.6">Статус</span> &nbsp;<span class="stat-pill">${data.status === 1 ? 'Отправлен' : 'Прибыл'}</span>
+                            <span style="opacity:0.6">Статус</span> &nbsp;${statusBadge(data.status)}
                         </div>
                         <div class="mb-2">
                             <span style="opacity:0.6">Вагоны в составе</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span>
                         </div>
-                        <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
-                            <table class="data-table" style="margin:0">
-                                <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>
-                                <tbody>${wagonRows}</tbody>
-                            </table>
-                        </div>
+                        <div class="mt-2">${wagonsTableHtml}</div>
                     </div>
                     <div id="trainEditMode" style="display:none;">
                         <!-- Форма редактирования будет добавлена динамически -->
@@ -452,6 +473,7 @@
     }
 
     async function editTrain() {
+        window.pendingWagonRemovals = [];  // Reset pending removals each time edit opens
         try {
             const data = window.currentTrainData;
             if (!data) {
@@ -503,6 +525,7 @@
                 <select class="form-select" id="editStatus">
                     <option value="1" ${data.status === 1 ? 'selected' : ''}>Отправлен</option>
                     <option value="2" ${data.status === 2 ? 'selected' : ''}>Прибыл</option>
+                    <option value="3" ${data.status === 3 ? 'selected' : ''}>На стоянке</option>
                 </select>
             </div>
             <div class="mb-3">
@@ -525,56 +548,45 @@
 
     function buildEditWagonsTable(wagons, trainId) {
         if (!wagons.length) return '<div style="opacity:0.5; font-size:0.85rem;">Нет вагонов</div>';
-        const rows = wagons.map(w => `
+        const rows = wagons.map(w => {
+            const pos = w.positionInTrain > 0 ? `<strong>${w.positionInTrain}</strong>` : '<span style="opacity:0.4">—</span>';
+            return `
             <tr>
-                <td class="text-center" style="width:60px"><strong>${w.positionInTrain}</strong></td>
+                <td class="text-center" style="width:60px">${pos}</td>
                 <td><span class="badge-epc">${w.inventoryNumber}</span></td>
                 <td style="width:50px; text-align:right;">
                     <button type="button" class="btn btn-sm btn-danger" style="padding:0.2rem 0.5rem; font-size:0.75rem;"
-                        onclick="removeWagonFromTrain('${w.inventoryNumber}', ${trainId})">
+                        onclick="removeWagonFromTrain('${w.inventoryNumber}')">
                         <i class="bi bi-x-lg"></i>
                     </button>
                 </td>
-            </tr>
-        `).join('');
-        return `<table class="data-table no-row-hover" style="margin:0">
-            <thead><tr><th style="width:60px">Поз.</th><th>Инв. номер</th><th></th></tr></thead>
-            <tbody>${rows}</tbody>
-        </table>`;
+            </tr>`;
+        }).join('');
+        return `<div style="border-radius:8px; overflow:hidden; border:1px solid var(--border);">
+            <table class="data-table no-row-hover" style="margin:0">
+                <thead><tr><th style="width:60px">Поз.</th><th>Инв. номер</th><th></th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`;
     }
 
-    async function removeWagonFromTrain(inventoryNumber, trainId) {
-        if (!confirm(`Удалить вагон ${inventoryNumber} из поезда?`)) return;
+    function removeWagonFromTrain(inventoryNumber) {
+        // Remove visually only — actual API call happens on Save
+        window.currentTrainData.wagons = (window.currentTrainData.wagons || [])
+            .filter(w => w.inventoryNumber !== inventoryNumber);
+        window.currentTrainData.wagons.forEach((w, i) => w.positionInTrain = i + 1);
+        window.currentTrainData.wagonCount = window.currentTrainData.wagons.length;
 
-        try {
-            const response = await fetch(`/Wagons/RemoveFromTrain?inventoryNumber=${encodeURIComponent(inventoryNumber)}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ trainId })
-            });
+        if (!window.pendingWagonRemovals) window.pendingWagonRemovals = [];
+        if (!window.pendingWagonRemovals.includes(inventoryNumber))
+            window.pendingWagonRemovals.push(inventoryNumber);
 
-            const result = await response.json();
-            if (!result.success) {
-                alert('Ошибка: ' + result.message);
-                return;
-            }
-
-            // Обновляем данные в памяти
-            window.currentTrainData.wagons = (window.currentTrainData.wagons || []).filter(w => w.inventoryNumber !== inventoryNumber);
-            // Пересчитываем позиции локально
-            window.currentTrainData.wagons.sort((a, b) => a.positionInTrain - b.positionInTrain)
-                .forEach((w, i) => w.positionInTrain = i + 1);
-            window.currentTrainData.wagonCount = window.currentTrainData.wagons.length;
-
-            // Перерисовываем таблицу вагонов в режиме редактирования
-            const wagonsList = document.getElementById('editWagonsList');
-            if (wagonsList) wagonsList.innerHTML = buildEditWagonsTable(window.currentTrainData.wagons, trainId);
-        } catch (err) {
-            alert('Ошибка: ' + err.message);
-        }
+        const wagonsList = document.getElementById('editWagonsList');
+        if (wagonsList) wagonsList.innerHTML = buildEditWagonsTable(window.currentTrainData.wagons, window.currentTrainData.id);
     }
 
     function cancelEdit() {
+        window.pendingWagonRemovals = [];  // Discard uncommitted removals
         const editMode = document.getElementById('trainEditMode');
         const viewMode = document.getElementById('trainViewMode');
         const viewFooter = document.getElementById('trainModalFooter');
@@ -584,6 +596,9 @@
         editMode.style.display = 'none';
         viewFooter.style.display = 'flex';
         editFooter.style.display = 'none';
+
+        // Restore wagons list (undo visual removals)
+        updateViewMode();
     }
 
     function updateTrainRowInTable(trainId) {
@@ -603,10 +618,7 @@
             cells[2].textContent = fmtUtc(data.departureTimeUtc);
             cells[3].textContent = fmtUtc(data.arrivalTimeUtc);
             
-            const statusBadge = data.status === 1
-                ? '<span class="badge-active"><i class="bi bi-arrow-up-circle me-1"></i>Отправлен</span>'
-                : '<span class="badge-completed"><i class="bi bi-arrow-down-circle me-1"></i>Прибыл</span>';
-            cells[4].innerHTML = statusBadge;
+                cells[4].innerHTML = statusBadge(data.status);
         }
     }
 
@@ -640,27 +652,39 @@
                 </div>
             </div>
             <div class="mb-2">
-                <span style="opacity:0.6">Статус</span> &nbsp;<span class="stat-pill">${data.status === 1 ? 'Отправлен' : 'Прибыл'}</span>
+                <span style="opacity:0.6">Статус</span> &nbsp;${statusBadge(data.status)}
             </div>
             <div class="mb-2">
                 <span style="opacity:0.6">Вагоны в составе</span> &nbsp;<span class="stat-pill"><i class="bi bi-box-seam"></i> ${data.wagonCount}</span>
             </div>
-            <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
-                <table class="data-table" style="margin:0">
-                    <thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead>
-                    <tbody>${(data.wagons || []).map(w => `<tr><td class="text-center"><strong>${w.positionInTrain}</strong></td><td><span class="badge-epc">${w.inventoryNumber}</span></td></tr>`).join('')}</tbody>
-                </table>
-            </div>
+            <div class="mt-2">${(function() {
+                const ws = data.wagons || [];
+                if (!ws.length) return '<div style="opacity:0.5; font-size:0.85rem; padding:0.5rem 0;">Нет вагонов</div>';
+                const rows = ws.map(w => { const pos = w.positionInTrain > 0 ? `<strong>${w.positionInTrain}</strong>` : '<span style="opacity:0.4">—</span>'; return `<tr><td class="text-center">${pos}</td><td><span class="badge-epc">${w.inventoryNumber}</span></td></tr>`; }).join('');
+                return `<div style="border-radius:8px; overflow:hidden; border:1px solid var(--border);"><table class="data-table" style="margin:0"><thead><tr><th style="width:80px">Поз.</th><th>Инв. номер</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+            })()}</div>
         `;
     }
 
     async function openCreateTrain() {
+        // Reset form
+        document.getElementById('newTrainNumber').value = '';
+        document.getElementById('newTrainDeparture').value = '';
+        document.getElementById('newTrainArrival').value = '';
+        document.getElementById('newTrainStatus').value = '1';
+        const alertEl = document.getElementById('createTrainAlert');
+        alertEl.className = 'alert d-none mb-3';
+
+        new bootstrap.Modal(document.getElementById('createTrainModal')).show();
+
         // Load stations
         const stationSelect = document.getElementById('newTrainStationId');
         if (stationSelect.options.length <= 1) {
             try {
                 const resp = await fetch('/Stations/GetStations');
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 const stations = await resp.json();
+                if (!stations.length) throw new Error('Список станций пуст');
                 stations.forEach(s => {
                     const opt = document.createElement('option');
                     opt.value = s.id;
@@ -668,23 +692,24 @@
                     stationSelect.appendChild(opt);
                 });
             } catch (err) {
-                console.error('Failed to load stations:', err);
+                alertEl.className = 'alert alert-danger mb-3';
+                alertEl.textContent = 'Не удалось загрузить список станций: ' + err.message;
             }
         }
+    }
 
-        // Reset form
-        document.getElementById('newTrainNumber').value = '';
-        document.getElementById('newTrainDeparture').value = '';
-        document.getElementById('newTrainArrival').value = '';
-        document.getElementById('newTrainStatus').value = '1';
-        document.getElementById('createTrainAlert').className = 'alert d-none mb-3';
-
-        new bootstrap.Modal(document.getElementById('createTrainModal')).show();
+    function fmtDatetimeLocal(val) {
+        if (!val) return null;
+        const [date, time] = val.split('T');
+        const [y, m, d] = date.split('-');
+        return `${d}.${m}.${y} ${time}`;
     }
 
     async function saveNewTrain() {
         const number = document.getElementById('newTrainNumber').value.trim();
-        const stationId = parseInt(document.getElementById('newTrainStationId').value);
+        const stationSelect = document.getElementById('newTrainStationId');
+        const stationId = parseInt(stationSelect.value);
+        const stationName = stationId ? stationSelect.options[stationSelect.selectedIndex].text : '';
         const status = parseInt(document.getElementById('newTrainStatus').value);
         const departure = document.getElementById('newTrainDeparture').value;
         const arrival = document.getElementById('newTrainArrival').value;
@@ -721,7 +746,7 @@
 
             if (result.success) {
                 bootstrap.Modal.getInstance(document.getElementById('createTrainModal')).hide();
-                location.reload();
+                addNewTrainRow(result.id, number, stationName, status, departure, arrival);
             } else {
                 alertEl.className = 'alert alert-danger mb-3';
                 alertEl.textContent = result.message || 'Ошибка создания';
@@ -729,6 +754,50 @@
         } catch (err) {
             alertEl.className = 'alert alert-danger mb-3';
             alertEl.textContent = 'Ошибка: ' + err.message;
+        }
+    }
+
+    function addNewTrainRow(id, number, stationName, status, depVal, arrVal) {
+        const depFmt = fmtDatetimeLocal(depVal);
+        const arrFmt = fmtDatetimeLocal(arrVal);
+        const dash = '<span style="opacity:0.4">—</span>';
+        const rowHtml = `<tr class="train-row" data-train-id="${id}" style="cursor:pointer;" onclick="showTrain(${id})">
+            <td><span class="badge-train"><i class="bi bi-train-front me-1"></i>${number}</span></td>
+            <td><span class="badge-station">${stationName}</span></td>
+            <td>${depFmt || dash}</td>
+            <td>${arrFmt || dash}</td>
+            <td>${statusBadge(status)}</td>
+            <td><span class="stat-pill"><i class="bi bi-box-seam"></i> 0</span></td>
+        </tr>`;
+
+        const tbody = document.querySelector('#trainsTable tbody');
+        if (tbody) {
+            // Search was done and list is not empty — prepend
+            tbody.insertAdjacentHTML('afterbegin', rowHtml);
+        } else {
+            // No search yet or empty results — create results section
+            const tz = document.getElementById('TimeZone')?.value || 'UTC';
+            document.getElementById('trainsResults').innerHTML = `
+                <div class="glass-card">
+                    <div class="glass-card-header">
+                        <div class="icon-badge"><i class="bi bi-train-front text-white"></i></div>
+                        <h5>Результаты</h5>
+                        <span class="stat-pill ms-auto"><i class="bi bi-train-front"></i> 1 поезд</span>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table" id="trainsTable" style="table-layout:fixed; width:100%;">
+                            <thead><tr>
+                                <th style="width:15%">Номер поезда</th>
+                                <th style="width:20%">Станция</th>
+                                <th style="width:22%">Отправление (${tz})</th>
+                                <th style="width:22%">Прибытие (${tz})</th>
+                                <th style="width:13%">Статус</th>
+                                <th style="width:8%">Вагоны</th>
+                            </tr></thead>
+                            <tbody>${rowHtml}</tbody>
+                        </table>
+                    </div>
+                </div>`;
         }
     }
 
@@ -749,6 +818,21 @@
         };
 
         try {
+            // First: apply pending wagon removals
+            const removals = window.pendingWagonRemovals || [];
+            for (const inv of removals) {
+                const rmResp = await fetch(`/Wagons/RemoveFromTrain?inventoryNumber=${encodeURIComponent(inv)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ trainId: data.id })
+                });
+                const rmResult = await rmResp.json().catch(() => ({ success: rmResp.ok }));
+                if (!rmResp.ok || rmResult.success === false) {
+                    throw new Error(rmResult.message || `Ошибка удаления вагона ${inv.trim()} из поезда`);
+                }
+            }
+            window.pendingWagonRemovals = [];
+
             const response = await fetch(`/Trains/Update?id=${data.id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -787,10 +871,14 @@
                     successAlert.classList.remove('d-none');
                 }
             } else {
-                alert('Ошибка обновления: ' + result.message);
+                const errEl = document.getElementById('errorAlert');
+                const errMsg = document.getElementById('errorMessage');
+                if (errEl && errMsg) { errMsg.textContent = result.message; errEl.classList.remove('d-none'); }
             }
         } catch (err) {
-            alert('Ошибка: ' + err.message);
+            const errEl = document.getElementById('errorAlert');
+            const errMsg = document.getElementById('errorMessage');
+            if (errEl && errMsg) { errMsg.textContent = err.message; errEl.classList.remove('d-none'); }
         }
     }
 </script>

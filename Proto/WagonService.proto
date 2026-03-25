@@ -25,6 +25,7 @@ message Wagon {
   optional int32 train_id = 8;
   string train_number = 9;
   int32 position_in_train = 10;
+  optional int32 manual_station_id = 11;
 }
 
 message WagonList {
@@ -39,6 +40,7 @@ message UpdateWagonRequest {
   string inventory_number = 1;
   optional int32 train_id = 2;
   int32 position_in_train = 3;
+  optional int32 station_id = 4;
 }
 
 message DeleteWagonRequest {

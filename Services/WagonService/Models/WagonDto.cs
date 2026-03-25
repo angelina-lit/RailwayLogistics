@@ -10,4 +10,5 @@ public sealed record WagonDto(
     string EventType,
     int? TrainId = null,
     string TrainNumber = "",
-    int PositionInTrain = 0);
+    int PositionInTrain = 0,
+    int? ManualStationId = null);

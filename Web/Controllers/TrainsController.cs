@@ -195,6 +195,7 @@ public class TrainsController : Controller
         {
             1 => "Отправлен",
             2 => "Прибыл",
+            3 => "На стоянке",
             _ => "Неизвестно"
         };
     }

@@ -107,6 +107,11 @@ public class WagonServiceGrpc : RailwayLogistics.Wagon.WagonService.WagonService
             result.TrainId = wagon.TrainId.Value;
         }
 
+        if (wagon.ManualStationId.HasValue)
+        {
+            result.ManualStationId = wagon.ManualStationId.Value;
+        }
+
         return result;
     }
 
@@ -120,14 +125,16 @@ public class WagonServiceGrpc : RailwayLogistics.Wagon.WagonService.WagonService
                 request.InventoryNumber,
                 request.HasTrainId ? request.TrainId : null,
                 request.PositionInTrain,
+                request.HasStationId ? request.StationId : null,
                 context.CancellationToken);
 
             if (!success)
             {
+                var invLen = request.InventoryNumber?.Length ?? -1;
                 return new WagonResponse
                 {
                     Success = false,
-                    Message = "Вагон не найден или не удалось обновить"
+                    Message = $"Вагон не найден: inv='{request.InventoryNumber}' len={invLen} trainId={request.TrainId} hasTrain={request.HasTrainId}"
                 };
             }
 
