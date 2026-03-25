@@ -291,14 +291,13 @@ WHERE e.""Type"" = 1
         await connection.ExecuteAsync(
             new CommandDefinition(clearStationSql, new { inventoryNumber }, commandType: CommandType.Text, cancellationToken: cancellationToken));
 
-        // Update last arrival time from train (if train's arrival is later than stored)
+        // Update last arrival time from train only if not already set
         const string updateArrivalSql = @"
             UPDATE ""Epc""
             SET ""LastArrivalTimeUtc"" = (SELECT ""ArrivalTimeUtc""::timestamp FROM ""Train"" WHERE ""Id"" = @trainId)
             WHERE TRIM(""Number"") = TRIM(@inventoryNumber) AND ""Type"" = 1
-              AND (SELECT ""ArrivalTimeUtc"" FROM ""Train"" WHERE ""Id"" = @trainId) IS NOT NULL
-              AND (""LastArrivalTimeUtc"" IS NULL OR
-                   (SELECT ""ArrivalTimeUtc""::timestamp FROM ""Train"" WHERE ""Id"" = @trainId) > ""LastArrivalTimeUtc"")";
+              AND ""LastArrivalTimeUtc"" IS NULL
+              AND (SELECT ""ArrivalTimeUtc"" FROM ""Train"" WHERE ""Id"" = @trainId) IS NOT NULL";
         await connection.ExecuteAsync(
             new CommandDefinition(updateArrivalSql, new { inventoryNumber, trainId }, commandType: CommandType.Text, cancellationToken: cancellationToken));
 
