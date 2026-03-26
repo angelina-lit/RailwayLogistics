@@ -1,64 +1,266 @@
-# Station.Web - Web UI Microservice
+# Web UI
 
-Web-интерфейс для системы учета вагонов. Независимый микросервис на ASP.NET Core MVC, который взаимодействует с backend через HTTP API.
+Веб-интерфейс системы управления железнодорожной логистикой. Реализован на ASP.NET Core MVC (.NET 9) и предоставляет браузерный доступ ко всем функциям системы.
+
+## Содержание
+
+- [Назначение](#назначение)
+- [Архитектура](#архитектура)
+- [Страницы и маршруты](#страницы-и-маршруты)
+- [Аутентификация](#аутентификация)
+- [HTTP-клиенты](#http-клиенты)
+- [Конфигурация](#конфигурация)
+- [Запуск](#запуск)
+
+---
+
+## Назначение
+
+Web UI отвечает за:
+
+- Отображение списков и карточек вагонов, поездов, станций
+- Формы создания и редактирования данных
+- Аутентификацию пользователей (вход / регистрация)
+- Управление сессиями через HttpOnly cookies с JWT-токенами
+- Перенаправление неавторизованных запросов на страницу входа
+
+**Порт:** `5041`
+
+---
 
 ## Архитектура
 
-```
-┌─────────────┐      HTTP      ┌─────────────┐      gRPC      ┌─────────────┐
-│ Station.Web │ ────────────> │   Client    │ ────────────> │   Server    │
-│  (MVC UI)   │               │ (HTTP API)  │               │   (gRPC)    │
-│  Port 5041  │               │  Port 8080  │               │  Port 5296  │
-└─────────────┘               └─────────────┘               └─────────────┘
-                                                                    │
-                                                                    ▼
-                                                              ┌─────────────┐
-                                                              │ PostgreSQL  │
-                                                              │  Port 5432  │
-                                                              └─────────────┘
-```
+```mermaid
+graph TD
+    subgraph WebApp["Web UI :5041"]
+        MW["AuthenticationMiddleware"]
+        AC["AccountController"]
+        TC["TrainsController"]
+        WC["WagonsController"]
+        SC["StationsController"]
+        HC["HomeController"]
+        WS["WagonApiClient"]
+        TS["TrainApiClient"]
+        AS["AuthApiClient"]
+        V["Views (Razor)"]
+    end
 
-## Принципы микросервисной архитектуры
+    subgraph API["API Gateway :8080"]
+        REST["REST Endpoints"]
+    end
 
-- **Независимость**: Web-сервис - самостоятельный микросервис со своей точкой входа
-- **Разделение ответственности**: UI-логика отделена от бизнес-логики
-- **HTTP-коммуникация**: Взаимодействие только через HTTP API (Client)
-- **Нет прямых зависимостей**: Web НЕ ссылается на Domain/Application других сервисов
-
-## Структура проекта
-
-```
-Web/
-├── Controllers/          # MVC контроллеры
-│   └── WagonsController.cs
-├── Models/              # ViewModels для UI
-│   ├── WagonSearchViewModel.cs
-│   └── WagonListViewModel.cs
-├── Services/            # HTTP клиенты для backend API
-│   ├── IWagonApiClient.cs
-│   ├── WagonApiClient.cs
-│   └── ApiClientOptions.cs
-├── Views/               # Razor Views
-│   ├── Wagons/
-│   │   └── Index.cshtml
-│   └── Shared/
-│       └── _Layout.cshtml
-├── Program.cs           # Точка входа и DI
-└── appsettings.json     # Конфигурация
+    Browser["Браузер"] -->|HTTP запрос| MW
+    MW -->|Проверка cookie AccessToken| AC & TC & WC & SC & HC
+    TC -->|HTTP| TS
+    WC -->|HTTP| WS
+    SC -->|HTTP| WS
+    AC -->|HTTP| AS
+    TS & WS & AS -->|HTTP REST| REST
+    TC & WC & SC & AC & HC -->|Razor| V
+    V -->|HTML| Browser
 ```
 
-## Требования
+### MVC-структура
 
-- .NET 9 SDK
-- Запущенный Client API (порт 8080)
-- Для работы Client API требуется Server (gRPC) и PostgreSQL
+```mermaid
+graph LR
+    subgraph Controllers["Контроллеры"]
+        ACC["AccountController\nLogin / Register / Logout"]
+        TC["TrainsController\nIndex / Details / Create / Edit"]
+        WC["WagonsController\nIndex / Details / Create / Edit"]
+        SC["StationsController\nIndex / Details"]
+        HC["HomeController\nIndex"]
+    end
+
+    subgraph Models["Модели (ViewModels)"]
+        LVM["LoginViewModel"]
+        RVM["RegisterViewModel"]
+        TSM["TrainSearchViewModel"]
+        WSM["WagonSearchViewModel"]
+        WLM["WagonListViewModel"]
+        EM["ErrorViewModel"]
+    end
+
+    subgraph Views["Представления"]
+        AV["Account/\nLogin, Register"]
+        TV["Trains/\nIndex, Details, Create"]
+        WV["Wagons/\nIndex, Details, Edit, Create"]
+        SV["Stations/\nIndex, Details"]
+        LA["Shared/_Layout.cshtml"]
+    end
+
+    ACC --> LVM & RVM --> AV
+    TC --> TSM --> TV
+    WC --> WSM & WLM --> WV
+    SC --> SV
+    LA -.->|обёртка| AV & TV & WV & SV
+```
+
+---
+
+## Страницы и маршруты
+
+| Маршрут | Контроллер | Действие | Описание |
+|---------|-----------|---------|---------|
+| `/` | Trains | Index | Главная — список поездов |
+| `/Trains` | Trains | Index | Список поездов с фильтрами |
+| `/Trains/{id}` | Trains | Details | Детали поезда с составом |
+| `/Trains/Create` | Trains | Create | Форма создания поезда |
+| `/Wagons` | Wagons | Index | Список вагонов с фильтрами |
+| `/Wagons/{number}` | Wagons | Details | Карточка вагона |
+| `/Wagons/{number}/Edit` | Wagons | Edit | Редактирование вагона |
+| `/Wagons/Create` | Wagons | Create | Форма создания вагона |
+| `/Stations` | Stations | Index | Список станций |
+| `/Stations/{id}` | Stations | Details | Статистика станции |
+| `/Account/Login` | Account | Login | Страница входа |
+| `/Account/Register` | Account | Register | Страница регистрации |
+| `/Account/Logout` | Account | Logout | Выход из системы |
+
+---
+
+## Аутентификация
+
+### Middleware
+
+Кастомный `AuthenticationMiddleware` проверяет наличие JWT-токена в cookies перед каждым запросом:
+
+```csharp
+private static readonly string[] AllowedPaths =
+{
+    "/account/login",
+    "/account/register",
+    "/css/",
+    "/js/",
+    "/lib/",
+    "/favicon.ico"
+};
+
+public async Task InvokeAsync(HttpContext context)
+{
+    var path = context.Request.Path.Value?.ToLower() ?? "";
+
+    // Открытые маршруты пропускаем без проверки
+    if (IsAllowedPath(path))
+    {
+        await _next(context);
+        return;
+    }
+
+    // Для остальных — проверяем cookie
+    if (!context.Request.Cookies.ContainsKey("AccessToken"))
+    {
+        var returnUrl = Uri.EscapeDataString(context.Request.Path + context.Request.QueryString);
+        context.Response.Redirect($"/Account/Login?returnUrl={returnUrl}");
+        return;
+    }
+
+    await _next(context);
+}
+```
+
+### Хранение токенов
+
+После успешного входа токены сохраняются в cookies:
+
+```csharp
+// AccessToken — HttpOnly, защита от XSS
+context.Response.Cookies.Append("AccessToken", accessToken, new CookieOptions
+{
+    HttpOnly = true,
+    Secure   = false,    // true в production с HTTPS
+    SameSite = SameSiteMode.Strict,
+    Expires  = DateTimeOffset.UtcNow.AddDays(7)
+});
+
+// Username — доступен из JavaScript для UI
+context.Response.Cookies.Append("Username", username, new CookieOptions
+{
+    HttpOnly = false,
+    Expires  = DateTimeOffset.UtcNow.AddDays(7)
+});
+```
+
+### Поток аутентификации
+
+```mermaid
+sequenceDiagram
+    actor User as Пользователь
+    participant Web as Web UI
+    participant MW as Middleware
+    participant AC as AccountController
+    participant API as API Gateway
+
+    User->>Web: GET /Trains (без cookie)
+    Web->>MW: Проверка cookies
+    MW->>MW: AccessToken отсутствует
+    MW-->>User: Redirect /Account/Login?returnUrl=/Trains
+
+    User->>Web: POST /Account/Login
+    Web->>AC: Login(LoginViewModel)
+    AC->>API: POST /api/auth/login
+    API-->>AC: access_token, refresh_token, role
+    AC->>AC: Установить cookies
+    AC-->>User: Redirect /Trains
+
+    User->>Web: GET /Trains (с cookie)
+    Web->>MW: Проверка cookies
+    MW->>MW: AccessToken найден
+    MW->>Web: Продолжить обработку
+    Web-->>User: HTML-страница поездов
+```
+
+---
+
+## HTTP-клиенты
+
+### Паттерн
+
+Каждый домен имеет свой интерфейс и реализацию HTTP-клиента:
+
+```csharp
+public interface IWagonApiClient
+{
+    Task<WagonApiResponse> GetWagonsAsync(
+        DateTime start, DateTime end, string timeZone,
+        int? stationId, int direction, int? trainId = null,
+        CancellationToken ct = default);
+
+    Task<WagonDetailResponse?> GetWagonAsync(string inventoryNumber, CancellationToken ct = default);
+    Task<bool> UpdateWagonAsync(string inventoryNumber, UpdateWagonRequest request, CancellationToken ct = default);
+    Task<bool> DeleteWagonAsync(string inventoryNumber, CancellationToken ct = default);
+    Task<bool> CreateWagonAsync(CreateWagonRequest request, CancellationToken ct = default);
+    Task<bool> RemoveFromTrainAsync(string inventoryNumber, CancellationToken ct = default);
+}
+```
+
+### Регистрация в `Program.cs`
+
+```csharp
+var apiBaseUrl = builder.Configuration["ApiClient:BaseUrl"] ?? "http://localhost:8080";
+
+builder.Services
+    .AddHttpClient<IWagonApiClient, WagonApiClient>(c => c.BaseAddress = new Uri(apiBaseUrl));
+builder.Services
+    .AddHttpClient<ITrainApiClient, TrainApiClient>(c => c.BaseAddress = new Uri(apiBaseUrl));
+builder.Services
+    .AddHttpClient<IAuthApiClient, AuthApiClient>(c => c.BaseAddress = new Uri(apiBaseUrl));
+```
+
+---
 
 ## Конфигурация
 
-### appsettings.json
+### `appsettings.json`
 
 ```json
 {
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
   "ApiClient": {
     "BaseUrl": "http://localhost:8080",
     "TimeoutSeconds": 30
@@ -66,163 +268,48 @@ Web/
 }
 ```
 
-### Переменные окружения
+### Переменные окружения (Docker)
 
-- `API_BASE_URL` - URL Client API (по умолчанию: `http://localhost:8080`)
-- `ASPNETCORE_ENVIRONMENT` - окружение (Development/Production)
+| Переменная | Описание |
+|-----------|---------|
+| `ApiClient__BaseUrl` | URL API Gateway |
+| `ASPNETCORE_ENVIRONMENT` | `Production` / `Development` |
+| `ASPNETCORE_URLS` | Адрес привязки (`http://0.0.0.0:5041`) |
 
-## Локальный запуск
-
-### Вариант 1: Запуск только Web (для разработки UI)
-
-```bash
-dotnet run --project Web/Station.Web.csproj
-```
-
-Приложение будет доступно на `http://localhost:5041`
-
-**Примечание**: Для полной работы нужен запущенный Client API на порту 8080.
-
-### Вариант 2: Запуск всех микросервисов
-
-Запустите в отдельных терминалах:
-
-```bash
-# Терминал 1: Server (gRPC)
-dotnet run --project Server/Server.csproj --launch-profile http
-
-# Терминал 2: Client (HTTP API)
-dotnet run --project Client/Client.csproj --launch-profile http
-
-# Терминал 3: Web (UI)
-dotnet run --project Web/Station.Web.csproj
-```
-
-### Вариант 3: Docker Compose (рекомендуется)
-
-```bash
-docker compose up --build
-```
-
-Сервисы будут доступны:
-- Web UI: `http://localhost:5041`
-- Client API: `http://localhost:8080` (Swagger: `/swagger`)
-- Server gRPC: `http://localhost:5296`
-
-## Пользовательские сценарии
-
-### 1. Поиск вагонов по периоду
-
-1. Откройте `http://localhost:5041`
-2. Заполните форму поиска:
-   - **Start Date**: начало периода
-   - **End Date**: конец периода
-   - **Time Zone**: временная зона (UTC, Europe/Moscow и др.)
-3. Нажмите "Search"
-4. Просмотрите список найденных вагонов с временами отправления и прибытия
-
-### 2. Просмотр результатов
-
-- Таблица показывает EPC вагонов
-- Время отправления в UTC и локальной таймзоне
-- Время прибытия в UTC и локальной таймзоне (если есть)
-
-## Обработка ошибок
-
-Web-сервис корректно обрабатывает:
-
-- **Недоступность backend**: "Backend service is unavailable"
-- **Ошибки API (4xx, 5xx)**: "API error: {StatusCode}"
-- **Timeout**: "Request timeout"
-- **Некорректный ответ**: "Invalid API response"
-- **Валидация формы**: Проверка дат и обязательных полей
+---
 
 ## Зависимости
 
-Проект использует только стандартные пакеты ASP.NET Core:
-- Microsoft.NET.Sdk.Web
-- Встроенный HttpClient для вызова API
+Все зависимости поставляются из метапакета `Microsoft.AspNetCore.App` (ASP.NET Core MVC, Razor, HttpClient).
 
-**Нет зависимостей** от других проектов solution - полная независимость микросервиса.
+---
 
-## Масштабирование
+## Запуск
 
-Для добавления новых функций:
+### Локально
 
-1. **Новый контроллер**: Создайте в `Controllers/`
-2. **Новый API клиент**: Добавьте в `Services/`
-3. **Новые ViewModels**: Добавьте в `Models/`
-4. **Новые Views**: Добавьте в `Views/`
-
-Пример добавления нового API endpoint:
-
-```csharp
-// Services/INewApiClient.cs
-public interface INewApiClient
-{
-    Task<ResponseDto> GetDataAsync(CancellationToken ct = default);
-}
-
-// Program.cs
-builder.Services.AddHttpClient<INewApiClient, NewApiClient>(...);
+```bash
+cd Web
+dotnet run
 ```
 
-## Production Deployment
+Приложение: http://localhost:5041
 
 ### Docker
 
-```dockerfile
-FROM mcr.microsoft.com/dotnet/aspnet:9.0
-WORKDIR /app
-COPY publish/ .
-ENTRYPOINT ["dotnet", "Station.Web.dll"]
+```bash
+docker build -t konstantmk/web:latest -f Web/Dockerfile .
+docker run -p 5041:5041 \
+  -e ApiClient__BaseUrl="http://host.docker.internal:8080" \
+  -e ASPNETCORE_URLS="http://0.0.0.0:5041" \
+  konstantmk/web:latest
 ```
 
-### Переменные окружения для Production
+### Через Docker Compose (рекомендуется)
 
 ```bash
-ASPNETCORE_ENVIRONMENT=Production
-API_BASE_URL=http://client-api:8080
-ASPNETCORE_URLS=http://+:5041
+cd Docker
+docker compose -f docker-compose.standalone.yml up -d
 ```
 
-## Troubleshooting
-
-### "Backend service is unavailable"
-
-- Проверьте, что Client API запущен на порту 8080
-- Проверьте конфигурацию `ApiClient:BaseUrl` в appsettings.json
-- Проверьте логи Web-сервиса для деталей
-
-### "API error: 500"
-
-- Проверьте, что Server (gRPC) запущен и доступен для Client
-- Проверьте, что PostgreSQL запущен и доступен для Server
-- Проверьте логи Client и Server
-
-### Ошибки валидации формы
-
-- Убедитесь, что заполнены Start Date и End Date
-- Убедитесь, что End Date > Start Date
-- Проверьте формат дат в браузере
-
-## Логирование
-
-Web-сервис логирует:
-- HTTP запросы к API
-- Ошибки вызовов API
-- Ошибки валидации
-- Детали ModelState при ошибках
-
-Уровень логирования настраивается в `appsettings.json`:
-
-```json
-{
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Station.Web": "Debug"
-    }
-  }
-}
-```
+Приложение: http://localhost:5041
