@@ -1,0 +1,31 @@
+version: "3.9"
+
+# Overrides for local development (used by Visual Studio automatically)
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  wagon-service:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+
+  train-service:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+
+  station-service:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+
+  auth-service:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+
+  web:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development

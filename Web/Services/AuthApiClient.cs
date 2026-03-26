@@ -21,19 +21,24 @@ public class AuthApiClient : IAuthApiClient
             var request = new { username, password };
             var response = await _httpClient.PostAsJsonAsync("/api/auth/login", request, cancellationToken);
 
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+
             if (!response.IsSuccessStatusCode)
             {
-                var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
-                _logger.LogError("Login failed. Status: {StatusCode}, Content: {Content}", response.StatusCode, errorContent);
+                _logger.LogError("Login failed. Status: {StatusCode}, Content: {Content}", response.StatusCode, content);
 
-                return new LoginResponse
+                string message = "Неверный логин или пароль";
+                try
                 {
-                    Success = false,
-                    Message = $"Ошибка авторизации: {response.StatusCode}"
-                };
+                    var errorBody = JsonSerializer.Deserialize<LoginResponse>(content, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (!string.IsNullOrWhiteSpace(errorBody?.Message))
+                        message = errorBody.Message;
+                }
+                catch { }
+
+                return new LoginResponse { Success = false, Message = message };
             }
 
-            var content = await response.Content.ReadAsStringAsync(cancellationToken);
             var result = JsonSerializer.Deserialize<LoginResponse>(content, new JsonSerializerOptions
             {
                 PropertyNameCaseInsensitive = true

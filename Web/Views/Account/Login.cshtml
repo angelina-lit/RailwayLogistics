@@ -19,7 +19,12 @@
                 }
 
                 <form asp-action="Login" method="post">
-                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                    @if (!ViewData.ModelState.IsValid && ViewData.ModelState.ContainsKey("") && ViewData.ModelState[""]!.Errors.Count > 0)
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            <i class="bi bi-exclamation-triangle me-2"></i>@ViewData.ModelState[""]!.Errors[0].ErrorMessage
+                        </div>
+                    }
                     
                     <div class="mb-3">
                         <label asp-for="Username" class="form-label"></label>
