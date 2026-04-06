@@ -1,0 +1,101 @@
+name: Build, Push and Deploy
+
+on:
+  push:
+    branches: [master]
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push wagon-service
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Services/WagonService/Dockerfile
+          push: true
+          tags: |
+            konstantmk/wagon-service:latest
+            konstantmk/wagon-service:${{ github.sha }}
+
+      - name: Build and push train-service
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Services/TrainService/Dockerfile
+          push: true
+          tags: |
+            konstantmk/train-service:latest
+            konstantmk/train-service:${{ github.sha }}
+
+      - name: Build and push station-service
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Services/StationService/Dockerfile
+          push: true
+          tags: |
+            konstantmk/station-service:latest
+            konstantmk/station-service:${{ github.sha }}
+
+      - name: Build and push auth-service
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Services/AuthService/Dockerfile
+          push: true
+          tags: |
+            konstantmk/auth-service:latest
+            konstantmk/auth-service:${{ github.sha }}
+
+      - name: Build and push api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Api/Dockerfile
+          push: true
+          tags: |
+            konstantmk/railwaylogistics-api:latest
+            konstantmk/railwaylogistics-api:${{ github.sha }}
+
+      - name: Build and push web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Web/Dockerfile
+          push: true
+          tags: |
+            konstantmk/railwaylogistics-web:latest
+            konstantmk/railwaylogistics-web:${{ github.sha }}
+
+      - name: Deploy to server
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+          script: |
+            cd /opt/railwaylogistics
+
+            echo "=== Pulling latest images ==="
+            docker compose pull
+
+            echo "=== Recreating containers ==="
+            docker compose up -d --force-recreate
+
+            echo "=== Container status ==="
+            docker compose ps
+
+            echo "=== Recent logs ==="
+            docker compose logs --tail=30
+
+            echo "=== Deployment completed! ==="
