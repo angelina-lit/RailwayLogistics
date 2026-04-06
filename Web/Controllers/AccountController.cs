@@ -42,23 +42,23 @@ public class AccountController : Controller
         Response.Cookies.Append("AccessToken", result.AccessToken ?? "", new CookieOptions
         {
             HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
+            Secure = false,
+            SameSite = SameSiteMode.Lax,
             Expires = DateTimeOffset.UtcNow.AddHours(1)
         });
 
         Response.Cookies.Append("RefreshToken", result.RefreshToken ?? "", new CookieOptions
         {
             HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
+            Secure = false,
+            SameSite = SameSiteMode.Lax,
             Expires = DateTimeOffset.UtcNow.AddDays(7)
         });
 
         Response.Cookies.Append("Username", result.Username ?? "", new CookieOptions
         {
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
+            Secure = false,
+            SameSite = SameSiteMode.Lax,
             Expires = DateTimeOffset.UtcNow.AddDays(7)
         });
 
@@ -70,42 +70,43 @@ public class AccountController : Controller
         return RedirectToAction("Index", "Trains");
     }
 
-    [HttpGet]
-    public IActionResult Register()
-    {
-        return View();
-    }
+    // Регистрация временно отключена
+    // [HttpGet]
+    // public IActionResult Register()
+    // {
+    //     return View();
+    // }
 
-    [HttpPost]
-    public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken cancellationToken)
-    {
-        if (!ModelState.IsValid)
-        {
-            return View(model);
-        }
+    // [HttpPost]
+    // public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken cancellationToken)
+    // {
+    //     if (!ModelState.IsValid)
+    //     {
+    //         return View(model);
+    //     }
 
-        if (model.Password != model.ConfirmPassword)
-        {
-            ModelState.AddModelError("ConfirmPassword", "Пароли не совпадают");
-            return View(model);
-        }
+    //     if (model.Password != model.ConfirmPassword)
+    //     {
+    //         ModelState.AddModelError("ConfirmPassword", "Пароли не совпадают");
+    //         return View(model);
+    //     }
 
-        var result = await _authClient.RegisterAsync(
-            model.Username,
-            model.Password,
-            model.Email,
-            model.FullName,
-            cancellationToken);
+    //     var result = await _authClient.RegisterAsync(
+    //         model.Username,
+    //         model.Password,
+    //         model.Email,
+    //         model.FullName,
+    //         cancellationToken);
 
-        if (!result.Success)
-        {
-            ModelState.AddModelError("", result.Message ?? "Ошибка регистрации");
-            return View(model);
-        }
+    //     if (!result.Success)
+    //     {
+    //         ModelState.AddModelError("", result.Message ?? "Ошибка регистрации");
+    //         return View(model);
+    //     }
 
-        TempData["SuccessMessage"] = "Регистрация успешна! Теперь вы можете войти.";
-        return RedirectToAction("Login");
-    }
+    //     TempData["SuccessMessage"] = "Регистрация успешна! Теперь вы можете войти.";
+    //     return RedirectToAction("Login");
+    // }
 
     [HttpPost]
     public IActionResult Logout()

@@ -68,7 +68,8 @@ builder.Services.AddSingleton<IEndpoint, GetStationDetailEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetTrainsEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetUniqueTrainsEndpoint>();
 builder.Services.AddSingleton<IEndpoint, LoginEndpoint>();
-builder.Services.AddSingleton<IEndpoint, RegisterEndpoint>();
+// Регистрация временно отключена
+// builder.Services.AddSingleton<IEndpoint, RegisterEndpoint>();
 builder.Services.AddSingleton<IEndpoint, UpdateTrainEndpoint>();
 builder.Services.AddSingleton<IEndpoint, GetWagonEndpoint>();
 builder.Services.AddSingleton<IEndpoint, UpdateWagonEndpoint>();
