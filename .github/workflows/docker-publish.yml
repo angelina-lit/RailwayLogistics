@@ -24,8 +24,8 @@ jobs:
           file: Services/WagonService/Dockerfile
           push: true
           tags: |
-            konstantmk/wagon-service:latest
-            konstantmk/wagon-service:${{ github.sha }}
+            konstantmk/railwaylogistics-wagon-service:latest
+            konstantmk/railwaylogistics-wagon-service:${{ github.sha }}
 
       - name: Build and push train-service
         uses: docker/build-push-action@v6
@@ -34,8 +34,8 @@ jobs:
           file: Services/TrainService/Dockerfile
           push: true
           tags: |
-            konstantmk/train-service:latest
-            konstantmk/train-service:${{ github.sha }}
+            konstantmk/railwaylogistics-train-service:latest
+            konstantmk/railwaylogistics-train-service:${{ github.sha }}
 
       - name: Build and push station-service
         uses: docker/build-push-action@v6
@@ -44,8 +44,8 @@ jobs:
           file: Services/StationService/Dockerfile
           push: true
           tags: |
-            konstantmk/station-service:latest
-            konstantmk/station-service:${{ github.sha }}
+            konstantmk/railwaylogistics-station-service:latest
+            konstantmk/railwaylogistics-station-service:${{ github.sha }}
 
       - name: Build and push auth-service
         uses: docker/build-push-action@v6
@@ -54,8 +54,8 @@ jobs:
           file: Services/AuthService/Dockerfile
           push: true
           tags: |
-            konstantmk/auth-service:latest
-            konstantmk/auth-service:${{ github.sha }}
+            konstantmk/railwaylogistics-auth-service:latest
+            konstantmk/railwaylogistics-auth-service:${{ github.sha }}
 
       - name: Build and push api
         uses: docker/build-push-action@v6

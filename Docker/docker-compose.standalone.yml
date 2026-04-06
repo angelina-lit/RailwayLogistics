@@ -23,7 +23,7 @@ services:
 
   wagon-service:
     container_name: WagonService
-    image: konstantmk/wagon-service:latest
+    image: konstantmk/railwaylogistics-wagon-service:latest
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__PG:-Host=postgres;Port=5432;Database=scheduler;Username=postgres;Password=postgres}
@@ -33,7 +33,7 @@ services:
 
   train-service:
     container_name: TrainService
-    image: konstantmk/train-service:latest
+    image: konstantmk/railwaylogistics-train-service:latest
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__PG:-Host=postgres;Port=5432;Database=scheduler;Username=postgres;Password=postgres}
@@ -43,7 +43,7 @@ services:
 
   station-service:
     container_name: StationService
-    image: konstantmk/station-service:latest
+    image: konstantmk/railwaylogistics-station-service:latest
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__PG:-Host=postgres;Port=5432;Database=scheduler;Username=postgres;Password=postgres}
@@ -53,7 +53,7 @@ services:
 
   auth-service:
     container_name: AuthService
-    image: konstantmk/auth-service:latest
+    image: konstantmk/railwaylogistics-auth-service:latest
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__PG:-Host=postgres;Port=5432;Database=scheduler;Username=postgres;Password=postgres}
