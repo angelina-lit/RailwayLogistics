@@ -6,6 +6,7 @@ services:
   postgres:
     container_name: Postgres
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: scheduler
       POSTGRES_USER: postgres
@@ -24,6 +25,7 @@ services:
   wagon-service:
     container_name: WagonService
     image: konstantmk/railwaylogistics-wagon-service:latest
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__PG:-Host=postgres;Port=5432;Database=scheduler;Username=postgres;Password=postgres}
@@ -34,6 +36,7 @@ services:
   train-service:
     container_name: TrainService
     image: konstantmk/railwaylogistics-train-service:latest
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__PG:-Host=postgres;Port=5432;Database=scheduler;Username=postgres;Password=postgres}
@@ -44,6 +47,7 @@ services:
   station-service:
     container_name: StationService
     image: konstantmk/railwaylogistics-station-service:latest
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__PG:-Host=postgres;Port=5432;Database=scheduler;Username=postgres;Password=postgres}
@@ -54,6 +58,7 @@ services:
   auth-service:
     container_name: AuthService
     image: konstantmk/railwaylogistics-auth-service:latest
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__PG:-Host=postgres;Port=5432;Database=scheduler;Username=postgres;Password=postgres}
@@ -65,6 +70,7 @@ services:
   api:
     container_name: Api
     image: konstantmk/railwaylogistics-api:latest
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       GrpcServices__WagonService: http://wagon-service:5001
@@ -80,6 +86,7 @@ services:
   web:
     container_name: Web
     image: konstantmk/railwaylogistics-web:latest
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://0.0.0.0:5041
